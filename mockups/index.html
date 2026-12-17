@@ -1,0 +1,1123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Career Fit – Mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --canvas: #07080a;
+    --surface: #0d0d0d;
+    --surface-elevated: #101111;
+    --surface-card: #161718;
+    --hairline: #242728;
+    --hairline-strong: rgba(255,255,255,0.16);
+    --ink: #f4f4f6;
+    --body: #cdcdcd;
+    --mute: #9c9c9d;
+    --ash: #6a6b6c;
+    --primary: #ffffff;
+    --on-primary: #000000;
+    --green: #59d499;  --green-soft: rgba(89,212,153,0.14);
+    --yellow: #ffc533; --yellow-soft: rgba(255,197,51,0.14);
+    --red: #ff6161;    --red-soft: rgba(255,97,97,0.14);
+    --blue: #57c1ff;   --blue-soft: rgba(87,193,255,0.14);
+    /* Interaction: quiet dark blue on hover, a notch lighter + push on press */
+    --hover-bg: rgba(87,193,255,0.08);
+    --hover-border: rgba(87,193,255,0.30);
+    --press-bg: rgba(87,193,255,0.17);
+    --r-xs: 4px; --r-sm: 6px; --r-md: 8px; --r-lg: 10px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--canvas); color: var(--body);
+    font: 400 14px/1.6 Inter, system-ui, sans-serif;
+    font-feature-settings: "calt", "kern", "liga";
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, textarea { font: inherit; color: inherit; }
+  .app { display: grid; grid-template-columns: 232px 1fr; height: 100vh; }
+
+  /* ---------- Shared interaction style ---------- */
+  .click {
+    transition: background-color .12s, border-color .12s, color .12s, transform .08s;
+    cursor: pointer;
+  }
+  .click:hover { background-color: var(--hover-bg); border-color: var(--hover-border); color: var(--ink); }
+  .click:active { background-color: var(--press-bg); transform: scale(0.97); }
+  .click:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+  /* ---------- Sidebar ---------- */
+  .sidebar { border-right: 1px solid var(--hairline); padding: 20px 12px; display: flex; flex-direction: column; gap: 4px; }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 4px 10px 20px; color: var(--ink); font-weight: 600; font-size: 15px; letter-spacing: 0.2px; }
+  .brand-mark { width: 26px; height: 26px; border-radius: var(--r-sm); background: var(--surface-card); border: 1px solid var(--hairline); display: grid; place-items: center; }
+  .brand-mark span { width: 10px; height: 10px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px var(--green-soft); }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: var(--r-sm); color: var(--body); border: 1px solid transparent; background: none; text-align: left; width: 100%; }
+  .nav-item.active { background: var(--surface-card); color: var(--ink); border-color: var(--hairline); }
+  .nav-item svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.6; opacity: .85; flex: none; }
+  .nav-count { margin-left: auto; font-size: 12px; color: var(--mute); }
+  .nav-count.urgent { color: var(--red); }
+  .sidebar-foot { margin-top: auto; padding: 12px 10px 0; border-top: 1px solid var(--hairline); font-size: 12px; color: var(--mute); line-height: 1.7; }
+  .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--green); margin-right: 6px; vertical-align: middle; }
+
+  /* ---------- Main ---------- */
+  main { overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+  .topbar { height: 56px; flex: none; border-bottom: 1px solid var(--hairline); display: flex; align-items: center; gap: 12px; padding: 0 24px; }
+  .topbar h1 { margin: 0; font-size: 16px; font-weight: 500; color: var(--ink); letter-spacing: 0.2px; }
+  .topbar .meta { color: var(--mute); font-size: 13px; }
+  .topbar .actions { margin-left: auto; display: flex; gap: 8px; }
+  .btn { height: 34px; padding: 0 14px; border-radius: var(--r-md); border: 1px solid transparent; font-weight: 500; font-size: 13px; letter-spacing: 0.2px; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; background: none; }
+  .btn-primary { background: var(--primary); color: var(--on-primary); }
+  .btn-primary.click:hover { background: #dcefff; color: var(--on-primary); border-color: transparent; }
+  .btn-primary.click:active { background: #c4e5ff; }
+  .btn-tertiary { background: var(--surface-elevated); border-color: var(--hairline); color: var(--ink); }
+  .btn-ghost { color: var(--body); }
+  .btn[disabled] { opacity: .4; pointer-events: none; }
+  .btn.done { color: var(--green); border-color: rgba(89,212,153,.35); background: var(--green-soft); }
+  .kbd { font-size: 11px; color: var(--mute); background: linear-gradient(#161718, #0d0d0d); border: 1px solid var(--hairline); border-radius: var(--r-xs); padding: 0 5px; line-height: 18px; }
+  .spin { width: 12px; height: 12px; border: 2px solid var(--hairline-strong); border-top-color: var(--blue); border-radius: 50%; animation: spin .7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .screen { display: none; flex: 1; min-height: 0; }
+  .screen.active { display: flex; }
+
+  /* ---------- Badges, pills, segmented ---------- */
+  .badge { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; line-height: 20px; padding: 0 7px; border-radius: var(--r-xs); background: var(--surface-elevated); color: var(--mute); border: 1px solid var(--hairline); white-space: nowrap; }
+  .badge.green { background: var(--green-soft); color: var(--green); border-color: transparent; }
+  .badge.yellow { background: var(--yellow-soft); color: var(--yellow); border-color: transparent; }
+  .badge.red { background: var(--red-soft); color: var(--red); border-color: transparent; }
+  .badge.blue { background: var(--blue-soft); color: var(--blue); border-color: transparent; }
+  .pills { display: flex; gap: 4px; flex-wrap: wrap; }
+  .pill { border: 1px solid transparent; background: transparent; color: var(--body); padding: 2px 11px; border-radius: 999px; font-size: 13px; }
+  .pill.active { background: var(--surface-card); color: var(--ink); border-color: var(--hairline); }
+  .pill .n { color: var(--mute); margin-left: 4px; font-size: 12px; }
+  .seg { display: inline-flex; background: var(--surface-elevated); border: 1px solid var(--hairline); border-radius: var(--r-md); padding: 2px; gap: 2px; }
+  .seg button { border: 1px solid transparent; background: none; padding: 1px 10px; border-radius: var(--r-sm); color: var(--mute); font-size: 12px; }
+  .seg button.on { background: var(--surface-card); color: var(--ink); border-color: var(--hairline); }
+
+  /* ---------- Jobs screen ---------- */
+  .jobs-list { width: 46%; min-width: 420px; border-right: 1px solid var(--hairline); display: flex; flex-direction: column; min-height: 0; }
+  .list-tools { padding: 16px 16px 12px; display: flex; flex-direction: column; gap: 12px; border-bottom: 1px solid var(--hairline); }
+  .search { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; background: var(--surface-elevated); border: 1px solid var(--hairline); border-radius: var(--r-md); transition: border-color .12s; }
+  .search:focus-within { border-color: var(--hover-border); }
+  .search svg { width: 16px; height: 16px; stroke: var(--mute); fill: none; stroke-width: 1.8; flex: none; }
+  .search input { flex: 1; background: none; border: 0; outline: 0; color: var(--ink); }
+  .search input::placeholder { color: var(--ash); }
+  .list-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--mute); }
+  .list-head .sort { display: flex; align-items: center; gap: 8px; }
+  .rows { overflow-y: auto; padding: 8px; flex: 1; }
+  .group-label { font-size: 12px; color: var(--mute); padding: 10px 10px 6px; letter-spacing: 0.3px; }
+  .row { display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; align-items: center; padding: 10px; border-radius: var(--r-md); border: 1px solid transparent; width: 100%; text-align: left; background: none; }
+  .row.click:active { transform: scale(0.99); }
+  .row.active { background: var(--surface-card); border-color: var(--hairline); }
+  .row.dim { opacity: .55; }
+  .score { width: 44px; height: 44px; border-radius: var(--r-md); display: grid; place-items: center; font-weight: 600; font-size: 15px; }
+  .score.green { background: var(--green-soft); color: var(--green); }
+  .score.yellow { background: var(--yellow-soft); color: var(--yellow); }
+  .score.red { background: var(--red-soft); color: var(--red); }
+  .row-title { color: var(--ink); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row-sub { font-size: 13px; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row-right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .row-time { font-size: 12px; color: var(--ash); }
+  .new-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--blue); display: inline-block; margin-right: 6px; vertical-align: middle; }
+  .empty { text-align: center; color: var(--mute); padding: 48px 16px; font-size: 13px; }
+
+  .detail { flex: 1; overflow-y: auto; min-width: 0; }
+  .detail-inner { max-width: 760px; padding: 28px 32px 48px; }
+  .detail-head { display: flex; gap: 16px; align-items: flex-start; }
+  .detail-head .score { width: 56px; height: 56px; font-size: 20px; flex: none; }
+  .detail h2 { margin: 0; color: var(--ink); font-size: 22px; font-weight: 500; line-height: 1.25; }
+  .detail .company { color: var(--mute); margin-top: 4px; }
+  .detail .tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+  .detail-actions { display: flex; gap: 8px; margin: 20px 0 28px; }
+  .card { background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--r-lg); padding: 18px 20px; margin-bottom: 12px; }
+  .card h3 { margin: 0 0 12px; font-size: 12px; font-weight: 500; color: var(--mute); letter-spacing: 0.4px; text-transform: uppercase; }
+  .card ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+  .card li { display: grid; grid-template-columns: 18px 1fr; gap: 8px; color: var(--body); }
+  .card li .i { font-weight: 600; }
+  .i.ok { color: var(--green); } .i.gap { color: var(--yellow); }
+  .card li small { display: block; color: var(--mute); font-size: 12px; margin-top: 2px; }
+  .cv-pick { display: flex; align-items: center; gap: 14px; }
+  .cv-file { width: 40px; height: 48px; border-radius: var(--r-sm); background: var(--surface-card); border: 1px solid var(--hairline); display: grid; place-items: center; font-weight: 600; color: var(--ink); flex: none; }
+  .cv-pick .name { color: var(--ink); font-weight: 500; }
+  .cv-pick .why { color: var(--mute); font-size: 13px; }
+  .cv-pick .btn { margin-left: auto; }
+  .cv-pick .btn + .btn { margin-left: 0; }
+  .breakdown { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .metric { background: var(--surface-elevated); border: 1px solid var(--hairline); border-radius: var(--r-md); padding: 10px 12px; }
+  .metric .k { font-size: 12px; color: var(--mute); }
+  .metric .v { color: var(--ink); font-weight: 500; font-size: 16px; }
+  .bar { height: 4px; border-radius: 2px; background: var(--surface-card); margin-top: 8px; overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 2px; }
+  .posting { color: var(--body); font-size: 13px; line-height: 1.7; }
+  .posting p { margin: 0 0 8px; }
+
+  /* ---------- Profile screen ---------- */
+  .profile { flex: 1; overflow-y: auto; }
+  .profile-inner { max-width: 1120px; margin: 0 auto; padding: 28px 32px 48px; display: grid; grid-template-columns: 1fr 340px; gap: 24px; align-items: start; }
+  .section-title { color: var(--ink); font-weight: 500; font-size: 15px; margin: 0 0 4px; }
+  .section-sub { color: var(--mute); font-size: 13px; margin: 0 0 14px; }
+  textarea.story { width: 100%; min-height: 120px; resize: vertical; background: var(--surface-elevated); border: 1px solid var(--hairline); border-radius: var(--r-md); padding: 12px 14px; color: var(--ink); line-height: 1.6; outline: none; transition: border-color .12s; }
+  textarea.story:focus { border-color: var(--hover-border); }
+  textarea.story::placeholder { color: var(--ash); }
+  textarea.story.shake { animation: shake .3s; border-color: var(--red); }
+  @keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+  .input-foot { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+  .input-foot .hint { color: var(--ash); font-size: 12px; margin-right: auto; }
+  .drop { margin-top: 12px; border: 1px dashed var(--hairline-strong); border-radius: var(--r-lg); padding: 18px; display: flex; align-items: center; gap: 14px; color: var(--mute); width: 100%; background: none; text-align: left; }
+  .drop.over { border-color: var(--blue); background: var(--hover-bg); }
+  .drop svg { width: 22px; height: 22px; stroke: var(--body); fill: none; stroke-width: 1.6; flex: none; }
+  .drop b { color: var(--ink); font-weight: 500; }
+  .drop .types { margin-left: auto; font-size: 12px; color: var(--ash); }
+  .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; }
+  .facts .card { margin: 0; }
+  .facts .card.wide { grid-column: 1 / -1; }
+  .fact { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--hairline); }
+  .fact:first-of-type { border-top: 0; padding-top: 0; }
+  .fact .t { color: var(--ink); }
+  .fact .d { color: var(--mute); font-size: 12px; }
+  .src { font-size: 11px; color: var(--mute); background: var(--surface-elevated); border: 1px solid var(--hairline); border-radius: var(--r-xs); padding: 0 6px; line-height: 18px; white-space: nowrap; height: fit-content; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font-size: 13px; padding: 2px 10px; border-radius: 999px; background: var(--surface-elevated); border: 1px solid var(--hairline); color: var(--body); }
+  .chip b { color: var(--ash); font-weight: 400; margin-left: 4px; font-size: 12px; }
+  .flash { animation: flash 1.6s ease-out; }
+  @keyframes flash { 0% { background: var(--green-soft); border-color: rgba(89,212,153,.5); } 100% { } }
+  .note { font-size: 12px; color: var(--ash); margin: 10px 0 0; }
+
+  .review { position: sticky; top: 0; }
+  .review-title { display: flex; align-items: center; gap: 8px; margin: 2px 0 12px; font-weight: 500; font-size: 14px; color: var(--red); }
+  .review-title .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 0 rgba(255,97,97,.6); animation: pulse 1.8s infinite; }
+  @keyframes pulse { 70% { box-shadow: 0 0 0 7px rgba(255,97,97,0); } 100% { box-shadow: 0 0 0 0 rgba(255,97,97,0); } }
+  .review-title.clear { color: var(--mute); }
+  .review-title.clear .pulse { background: var(--green); animation: none; }
+  .review-card { background: var(--surface); border: 1px solid var(--hairline); border-left: 2px solid var(--red); border-radius: var(--r-lg); padding: 14px 16px; margin-bottom: 10px; transition: opacity .2s, transform .2s; }
+  .review-card.leaving { opacity: 0; transform: translateX(12px); }
+  .review-card .what { color: var(--ink); outline: none; border-radius: var(--r-xs); }
+  .review-card .what[contenteditable="true"] { background: var(--surface-elevated); box-shadow: 0 0 0 1px var(--hover-border); padding: 2px 6px; margin: -2px -6px; }
+  .review-card .kind { font-size: 12px; color: var(--mute); margin: 2px 0 8px; }
+  .evidence { font-size: 12px; color: var(--mute); border-left: 2px solid var(--hairline-strong); padding-left: 10px; margin: 0 0 10px; font-style: italic; }
+  .review-actions { display: flex; gap: 6px; }
+  .review-actions .btn { height: 28px; padding: 0 10px; font-size: 12px; }
+  .review-empty { color: var(--mute); font-size: 13px; border: 1px dashed var(--hairline); border-radius: var(--r-lg); padding: 18px; text-align: center; }
+
+  /* ---------- Settings screen ---------- */
+  .settings { flex: 1; overflow-y: auto; }
+  .settings-inner { max-width: 760px; margin: 0 auto; padding: 28px 32px 48px; }
+  .setting { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-top: 1px solid var(--hairline); }
+  .setting:first-of-type { border-top: 0; padding-top: 0; }
+  .setting .t { color: var(--ink); }
+  .setting .d { color: var(--mute); font-size: 13px; }
+  .setting .end { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+  .toggle { width: 34px; height: 20px; border-radius: 999px; background: var(--surface-card); border: 1px solid var(--hairline-strong); position: relative; flex: none; padding: 0; }
+  .toggle::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--mute); transition: .15s; }
+  .toggle.on { background: var(--green-soft); border-color: rgba(89,212,153,.4); }
+  .toggle.on::after { left: 16px; background: var(--green); }
+  .site-icon { width: 32px; height: 32px; border-radius: var(--r-md); background: var(--surface-card); border: 1px solid var(--hairline); display: grid; place-items: center; font-size: 12px; font-weight: 600; color: var(--ink); flex: none; }
+  .kw { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .kw .chip { display: inline-flex; align-items: center; }
+  .kw .x { color: var(--ash); margin-left: 6px; border: 0; background: none; padding: 0 2px; border-radius: 3px; line-height: 1; }
+  .kw .x:hover { color: var(--red); }
+  .kw .add { border-style: dashed; color: var(--mute); }
+  .kw input { width: 140px; font-size: 13px; padding: 2px 10px; border-radius: 999px; background: var(--surface-elevated); border: 1px solid var(--hover-border); color: var(--ink); outline: none; }
+
+  /* Time picker */
+  .timepick { position: relative; }
+  .time-btn { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border-radius: var(--r-md); border: 1px solid var(--hairline); background: var(--surface-elevated); color: var(--ink); font-variant-numeric: tabular-nums; }
+  .time-btn svg { width: 14px; height: 14px; stroke: var(--mute); fill: none; stroke-width: 1.8; }
+  .time-pop { position: absolute; right: 0; top: 38px; width: 168px; background: var(--surface); border: 1px solid var(--hairline-strong); border-radius: var(--r-lg); padding: 6px; z-index: 20; display: none; box-shadow: 0 12px 32px rgba(0,0,0,.5); }
+  .time-pop.open { display: block; }
+  .time-pop.up { top: auto; bottom: 38px; }
+  .time-pop .pop-head { font-size: 11px; color: var(--ash); padding: 4px 8px 6px; letter-spacing: .4px; text-transform: uppercase; }
+  .time-list { max-height: 216px; overflow-y: auto; scroll-snap-type: y mandatory; }
+  .time-list button { display: flex; justify-content: space-between; width: 100%; border: 1px solid transparent; background: none; color: var(--body); padding: 5px 10px; border-radius: var(--r-sm); font-variant-numeric: tabular-nums; scroll-snap-align: start; font-size: 13px; }
+  .time-list button.sel { background: var(--surface-card); color: var(--ink); border-color: var(--hairline); }
+  .time-list button.sel::after { content: "✓"; color: var(--green); }
+  .time-list .period { font-size: 11px; color: var(--ash); padding: 8px 10px 2px; }
+
+  /* Slider */
+  .slider { display: flex; align-items: center; gap: 12px; }
+  .slider input[type=range] { -webkit-appearance: none; appearance: none; width: 180px; height: 4px; border-radius: 2px; background: var(--surface-card); outline: none; }
+  .slider input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--ink); border: 3px solid var(--canvas); box-shadow: 0 0 0 1px var(--hairline-strong); cursor: pointer; transition: transform .1s; }
+  .slider input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.15); box-shadow: 0 0 0 1px var(--blue); }
+  .slider .val { width: 36px; text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+  /* ---------- Tailor screen ---------- */
+  .tailor { flex: 1; display: grid; grid-template-columns: 1fr 380px; min-height: 0; }
+  .tailor-main { overflow-y: auto; min-width: 0; }
+  .tailor-inner { max-width: 820px; margin: 0 auto; padding: 24px 32px 48px; }
+  .picker-row { display: flex; gap: 12px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+  .picker-row .lbl { font-size: 12px; color: var(--mute); }
+  .jobpick { position: relative; flex: 1; min-width: 280px; }
+  .job-btn { width: 100%; display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; border-radius: var(--r-md); border: 1px solid var(--hairline); background: var(--surface-elevated); color: var(--ink); text-align: left; }
+  .job-btn .mini { width: 26px; height: 22px; border-radius: var(--r-xs); display: grid; place-items: center; font-size: 12px; font-weight: 600; flex: none; }
+  .job-btn .t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .job-btn svg { width: 14px; height: 14px; stroke: var(--mute); fill: none; stroke-width: 1.8; flex: none; }
+  .job-pop { position: absolute; left: 0; right: 0; top: 46px; background: var(--surface); border: 1px solid var(--hairline-strong); border-radius: var(--r-lg); padding: 6px; z-index: 20; display: none; max-height: 340px; overflow-y: auto; box-shadow: 0 12px 32px rgba(0,0,0,.5); }
+  .job-pop.open { display: block; }
+  .job-pop button { display: flex; align-items: center; gap: 10px; width: 100%; border: 1px solid transparent; background: none; padding: 6px 8px; border-radius: var(--r-sm); color: var(--body); text-align: left; }
+  .job-pop button.sel { background: var(--surface-card); color: var(--ink); border-color: var(--hairline); }
+  .job-pop .co { margin-left: auto; font-size: 12px; color: var(--ash); white-space: nowrap; }
+  .mini.green { background: var(--green-soft); color: var(--green); } .mini.yellow { background: var(--yellow-soft); color: var(--yellow); } .mini.red { background: var(--red-soft); color: var(--red); }
+  .cvseg button { position: relative; padding: 4px 12px; font-size: 13px; }
+  .cvseg .rec { position: absolute; top: 3px; right: 3px; width: 5px; height: 5px; border-radius: 50%; background: var(--green); }
+  .coverage-top { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+  .coverage-top .pct { font-size: 26px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .coverage-top .from { font-size: 13px; color: var(--mute); }
+  .coverage-top .up { color: var(--green); font-size: 13px; }
+  .kwchips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .kwc { font-size: 12px; padding: 2px 9px; border-radius: 999px; border: 1px solid transparent; background: none; }
+  .kwc.match { background: var(--green-soft); color: var(--green); cursor: default; }
+  .kwc.can { background: var(--yellow-soft); color: var(--yellow); }
+  .kwc.miss { border: 1px dashed var(--hairline-strong); color: var(--mute); }
+  .kw-legend { display: flex; gap: 14px; font-size: 12px; color: var(--ash); margin-top: 12px; flex-wrap: wrap; }
+  .kw-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+  .paper { background: #f4f4f6; color: #222; border-radius: var(--r-md); padding: 30px 36px; font-size: 12.5px; line-height: 1.55; box-shadow: 0 0 0 1px var(--hairline); }
+  .paper h4 { margin: 0; text-align: center; font-size: 20px; color: #111; }
+  .paper .contact { text-align: center; font-size: 11px; color: #555; margin: 2px 0 12px; }
+  .paper h5 { margin: 14px 0 6px; font-size: 11px; letter-spacing: .6px; text-transform: uppercase; border-bottom: 1px solid #222; padding-bottom: 2px; color: #111; }
+  .paper .role { font-weight: 600; color: #111; margin-top: 6px; }
+  .paper ul { margin: 2px 0; padding-left: 18px; }
+  .paper li, .paper .para { position: relative; border-radius: 3px; }
+  .paper ins { text-decoration: none; background: rgba(89,212,153,.32); box-shadow: inset 0 -1px 0 #1f9d62; border-radius: 2px; }
+  .paper del { color: #b03a3a; text-decoration: line-through; }
+  .paper .accepted { animation: acc 1.6s ease-out; }
+  @keyframes acc { 0% { background: rgba(89,212,153,.35); } 100% { background: transparent; } }
+  .edit-tools { display: inline-flex; gap: 4px; margin-left: 6px; vertical-align: middle; }
+  .edit-tools button { height: 20px; padding: 0 7px; font-size: 11px; border-radius: 4px; border: 1px solid #cfd3d6; background: #fff; color: #222; }
+  .edit-tools button:first-child { background: #111; color: #fff; border-color: #111; }
+  .edit-tools button:hover { background: #dcefff; color: #111; border-color: #57c1ff; }
+  .edit-tools button:active { transform: scale(.95); }
+  .paper-head { display: flex; align-items: center; justify-content: space-between; margin: 18px 0 8px; font-size: 12px; color: var(--mute); }
+
+  .chat { border-left: 1px solid var(--hairline); display: flex; flex-direction: column; min-height: 0; }
+  .chat-head { padding: 14px 16px; border-bottom: 1px solid var(--hairline); display: flex; align-items: center; gap: 10px; }
+  .chat-head .av { width: 26px; height: 26px; border-radius: var(--r-sm); background: var(--surface-card); border: 1px solid var(--hairline); display: grid; place-items: center; }
+  .chat-head .av span { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px var(--green-soft); }
+  .chat-head .t { color: var(--ink); font-weight: 500; }
+  .chat-head .d { font-size: 12px; color: var(--mute); }
+  .chat-log { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .msg { max-width: 92%; padding: 10px 12px; border-radius: var(--r-lg); font-size: 13px; line-height: 1.55; }
+  .msg.bot { background: var(--surface); border: 1px solid var(--hairline); color: var(--body); align-self: flex-start; border-top-left-radius: 3px; }
+  .msg.me { background: var(--blue-soft); color: var(--ink); align-self: flex-end; border-top-right-radius: 3px; }
+  .msg b { color: var(--ink); font-weight: 500; }
+  .msg .k { color: var(--yellow); } .msg .km { color: var(--green); } .msg .kx { color: var(--mute); }
+  .typing { display: inline-flex; gap: 4px; }
+  .typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--mute); animation: blink 1s infinite; }
+  .typing i:nth-child(2) { animation-delay: .15s; } .typing i:nth-child(3) { animation-delay: .3s; }
+  @keyframes blink { 50% { opacity: .25; } }
+  .quick { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 10px; }
+  .quick button { font-size: 12px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--hairline); background: var(--surface-elevated); color: var(--body); }
+  .chat-input { border-top: 1px solid var(--hairline); padding: 12px 16px; display: flex; gap: 8px; align-items: flex-end; }
+  .chat-input textarea { flex: 1; resize: none; height: 40px; max-height: 120px; background: var(--surface-elevated); border: 1px solid var(--hairline); border-radius: var(--r-md); padding: 9px 12px; color: var(--ink); outline: none; line-height: 1.45; font-size: 13px; }
+  .chat-input textarea:focus { border-color: var(--hover-border); }
+  .chat-input .btn { height: 40px; }
+  .auto-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--blue); margin-right: 6px; }
+  .kw-bar { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--mute); margin: -4px 0 10px; }
+  .kw-bar .btn { height: 28px; font-size: 12px; padding: 0 10px; }
+
+  /* Toast */
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 16px); background: var(--surface-card); border: 1px solid var(--hairline-strong); color: var(--ink); padding: 8px 8px 8px 14px; border-radius: var(--r-md); display: flex; align-items: center; gap: 12px; font-size: 13px; opacity: 0; pointer-events: none; transition: .2s; box-shadow: 0 12px 32px rgba(0,0,0,.5); z-index: 50; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+  .toast .btn { height: 26px; padding: 0 10px; font-size: 12px; }
+  .toast .btn[hidden] { display: none; }
+  .review { max-height: calc(100vh - 56px - 28px); display: flex; flex-direction: column; }
+  #review-list { overflow-y: auto; padding-right: 4px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- ================= Sidebar ================= -->
+  <aside class="sidebar">
+    <div class="brand"><div class="brand-mark"><span></span></div>Career Fit</div>
+    <button class="nav-item click active" data-screen="jobs">
+      <svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+      Jobs <span class="nav-count" id="nav-jobs"></span>
+    </button>
+    <button class="nav-item click" data-screen="profile">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
+      Profile <span class="nav-count urgent" id="nav-profile"></span>
+    </button>
+    <button class="nav-item click" data-screen="tailor">
+      <svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="m9 15 2 2 4-4"/></svg>
+      Tailor CV
+    </button>
+    <button class="nav-item click" data-screen="settings">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>
+      Settings
+    </button>
+    <div class="sidebar-foot">
+      <div><span class="dot"></span>Last scan today, <span id="foot-time">08:00</span></div>
+      <div id="foot-sources">4 sources</div>
+    </div>
+  </aside>
+
+  <main>
+    <div class="topbar">
+      <h1 id="title">Jobs</h1>
+      <span class="meta" id="meta"></span>
+      <div class="actions" id="actions"></div>
+    </div>
+
+    <!-- ================= JOBS ================= -->
+    <section class="screen active" id="screen-jobs">
+      <div class="jobs-list">
+        <div class="list-tools">
+          <label class="search">
+            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input id="q" placeholder="Search title, company or skill…">
+            <span class="kbd">/</span>
+          </label>
+          <div class="pills" id="track-pills"></div>
+          <div class="list-head">
+            <span id="list-note"></span>
+            <div class="sort">Sort
+              <div class="seg" id="sort-seg">
+                <button class="click on" data-sort="fit">Best fit</button>
+                <button class="click" data-sort="new">Newest</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="rows" id="rows"></div>
+      </div>
+      <div class="detail"><div class="detail-inner" id="detail"></div></div>
+    </section>
+
+    <!-- ================= PROFILE ================= -->
+    <section class="screen" id="screen-profile">
+      <div class="profile">
+        <div class="profile-inner">
+          <div>
+            <h2 class="section-title">Tell it about you</h2>
+            <p class="section-sub">Write freely. The agent sorts what you write into experience, skills, strengths and projects, and sends each finding to review before it's saved.</p>
+            <textarea class="story" id="story" placeholder="e.g. This semester I took an optimization course and built a production-planning model in Excel Solver for a factory case study. I used Python and pandas to clean the demand data…"></textarea>
+            <div class="input-foot">
+              <span class="hint">Nothing is saved until you approve it</span>
+              <button class="btn btn-primary click" id="analyze">Analyze</button>
+            </div>
+            <button class="drop click" id="drop">
+              <svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+              <div><b>Drop project files</b> or click to browse<br><span style="font-size:13px">Only what matters for your CV is kept, never the file itself.</span></div>
+              <span class="types">PDF · DOCX · PPTX · SQL · PY</span>
+            </button>
+            <input type="file" id="file" multiple hidden>
+
+            <div class="facts">
+              <div class="card wide"><h3>Experience</h3><div id="f-experience"></div></div>
+              <div class="card"><h3>Skills</h3><div class="chips" id="f-skills"></div><p class="note">The number is how many sources back each skill.</p></div>
+              <div class="card"><h3>Strengths</h3><div id="f-strengths"></div></div>
+              <div class="card wide"><h3>Projects</h3><div id="f-projects"></div></div>
+            </div>
+          </div>
+
+          <aside class="review">
+            <div class="review-title" id="review-title"><span class="pulse"></span><span id="review-text"></span></div>
+            <div id="review-list"></div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAILOR ================= -->
+    <section class="screen" id="screen-tailor">
+      <div class="tailor">
+        <div class="tailor-main"><div class="tailor-inner">
+          <div class="picker-row">
+            <div class="jobpick">
+              <button class="job-btn click" id="t-job-btn"></button>
+              <div class="job-pop" id="t-job-pop"></div>
+            </div>
+            <div>
+              <div class="seg cvseg" id="t-cv"></div>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Keyword match</h3>
+            <div class="coverage-top"><span class="pct" id="t-pct"></span><span class="from" id="t-from"></span></div>
+            <div class="kwchips" id="t-kw"></div>
+            <div class="kw-legend">
+              <span><i style="background:var(--green)"></i>Already in this CV</span>
+              <span><i style="background:var(--yellow)"></i>In your profile, can be added</span>
+              <span><i style="border:1px dashed var(--mute)"></i>Not in your profile</span>
+            </div>
+          </div>
+          <div class="paper-head"><span id="t-paper-note"></span><span id="t-pending-note"></span></div>
+          <div class="paper" id="t-paper"></div>
+        </div></div>
+        <div class="chat">
+          <div class="chat-head"><div class="av"><span></span></div><div><div class="t">CV assistant</div><div class="d">Only uses facts from your profile</div></div></div>
+          <div class="chat-log" id="t-log"></div>
+          <div class="quick" id="t-quick">
+            <button class="click" data-q="Suggest all edits">Suggest all edits</button>
+            <button class="click" data-q="Match the job title in my summary">Match the job title</button>
+            <button class="click" data-q="Why this CV version?">Why this version?</button>
+          </div>
+          <div class="chat-input">
+            <textarea id="t-input" placeholder="Ask for a change or tell it something new…"></textarea>
+            <button class="btn btn-primary click" id="t-send">Send</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= SETTINGS ================= -->
+    <section class="screen" id="screen-settings">
+      <div class="settings">
+        <div class="settings-inner">
+          <div class="card">
+            <h3>Sources</h3>
+            <div id="sources"></div>
+          </div>
+
+          <div class="card">
+            <h3>Tracks &amp; keywords</h3>
+            <div class="kw-bar"><span><span class="auto-dot"></span>Suggested from your profile and CVs · plain ones you added</span><button class="btn btn-tertiary click" id="kw-refresh">Refresh from profile</button></div>
+            <div id="tracks"></div>
+            <div class="setting"><div><div class="t">Student positions only</div><div class="d">Hide full-time roles that need a degree or 2+ years</div></div><div class="end"><button class="toggle on click" data-dirty></button></div></div>
+          </div>
+
+          <div class="card">
+            <h3>Schedule &amp; filtering</h3>
+            <div class="setting">
+              <div><div class="t">Daily scan</div><div class="d">Runs every day while your computer is on</div></div>
+              <div class="end">
+                <div class="timepick">
+                  <button class="time-btn click" id="time-btn">
+                    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                    <span id="time-val">08:00</span>
+                    <svg viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg>
+                  </button>
+                  <div class="time-pop" id="time-pop">
+                    <div class="pop-head">Scan time</div>
+                    <div class="time-list" id="time-list"></div>
+                  </div>
+                </div>
+                <button class="toggle on click" data-dirty></button>
+              </div>
+            </div>
+            <div class="setting">
+              <div><div class="t">Minimum fit score</div><div class="d">Jobs below this are hidden from the list</div></div>
+              <div class="end slider"><input type="range" id="min-score" min="0" max="90" step="5" value="40"><span class="val" id="min-val">40</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+<div class="toast" id="toast"><span id="toast-text"></span><button class="btn btn-tertiary click" id="toast-undo" hidden>Undo</button></div>
+
+<script>
+/* ===================== Sample data ===================== */
+const TRACKS = { data: 'Data', product: 'Product & Project', ai: 'Technical AI', ie: 'Industrial Eng.' };
+const CVS = {
+  A: ['A', 'Version A – Operations & Projects', 'Leads with team leadership and turning processes into plans.'],
+  B: ['B', 'Version B – Technical AI', 'Leads with hands-on SQL/Python and building critically with LLMs.'],
+  C: ['C', 'Version C – Data Analyst', 'Leads with SQL analytics and business framing.'],
+};
+const J = (id, title, company, place, site, hours, score, track, cv, b, fits, gaps, posting) =>
+  ({ id, title, company, place, site, hours, score, track, cv, b, fits, gaps, posting, isNew: hours < 24 });
+const SQL = ['Advanced SQL with window functions', 'FridgeBeats: RANK, LAG and running totals on an 18K-record dataset'];
+const PBI = ['Dashboards in Power BI', 'FridgeBeats: business questions presented in a Power BI dashboard'];
+const DEG = ['3rd-year Industrial Engineering student', 'Matches the degree the posting asks for'];
+const LEAD = ['Led a team of 20–25 under tight timelines', 'Israeli Navy: planned daily work, schedules and leave'];
+const LLM = ['Practical, critical work with LLMs', 'FridgeBeats: benchmarked ChatGPT and documented its failure modes'];
+const PROC = ['Turning processes into data models', 'FridgeBeats: mapped an order process into a 14-table schema'];
+const OR  = ['Operations research and optimization coursework', 'Deterministic & stochastic models, production planning'];
+let jobs = [
+  J(1,'Student Data Analyst','Northwind Analytics','Tel Aviv · Hybrid','LinkedIn',2,92,'data','C',[95,88,100,78],[SQL,PBI,DEG],[['Python (pandas) is an advantage','Your profile has Python from coursework only.'],['Hybrid 3 days in Tel Aviv','Check it fits your class schedule.']],'Analytics team, recurring reporting and ad-hoc analyses with product and marketing. Strong SQL, a BI tool, Python an advantage.'),
+  J(2,'AI Solutions Intern (FDE track)','Lumen Labs','Tel Aviv','SecretTLV',5,87,'ai','B',[90,80,95,85],[LLM,SQL,PROC],[['Customer-facing experience','Mention coordinating between your officer and the team.']],'Work with customers to deploy our AI agents into their workflows. SQL, scripting, clear communication.'),
+  J(3,'Operations Planning Student','Harbor Logistics','Petah Tikva','AllJobs',26,84,'ie','A',[82,90,100,70],[OR,LEAD,DEG],[['Petah Tikva, on site 3 days','Longer commute from Be’er Sheva.']],'Support the planning team with capacity models, weekly plans and KPI tracking in Excel.'),
+  J(4,'Product Analyst Student','Quill Health','Tel Aviv · Hybrid','LinkedIn',8,81,'product','C',[85,75,90,80],[SQL,PROC,PBI],[['A/B testing knowledge','Your stats coursework covers hypothesis testing; say so.']],'Define product KPIs, analyze funnels and support A/B tests with the product team.'),
+  J(5,'Implementation Specialist Student','Relay Software','Tel Aviv','AllJobs',12,77,'ai','B',[78,74,85,80],[PROC,LLM],[['Experience with APIs','Not in your profile yet.']],'Onboard customers, configure integrations and translate requirements into setups.'),
+  J(6,'Junior Project Coordinator – Student','Atlas Infrastructure','Ramat Gan','JobMaster',30,74,'product','A',[70,85,80,65],[LEAD,PROC],[['MS Project / Monday.com','Not in your profile yet.'],['Full days on site','May clash with classes.']],'Track project schedules, prepare status reports and coordinate between site teams and management.'),
+  J(7,'Supply Chain Planning Student','Orion Foods','Kiryat Gat','JobMaster',20,71,'ie','A',[72,70,95,60],[OR,DEG],[['SAP experience','An advantage in the posting; not in your profile.']],'Demand and supply planning support, inventory reports and process improvement.'),
+  J(8,'BI Developer Student','Cedar Retail Group','Herzliya','LinkedIn',50,68,'data','C',[75,60,80,55],[SQL,PBI],[['ETL tools (SSIS)','Not in your profile yet.'],['Herzliya, 4 days','Long commute.']],'Build and maintain Power BI reports and SQL Server data pipelines.'),
+  J(9,'Product Operations Student','Kite Payments','Tel Aviv','SecretTLV',70,63,'product','A',[60,65,75,70],[PROC,LEAD],[['Fintech background','Not required, but preferred.']],'Support product launches, documentation and operational processes.'),
+  J(10,'Data Operations Student','Mosaic Media','Tel Aviv','JobMaster',44,58,'data','C',[60,55,70,50],[SQL],[['Night shifts','Rotating shifts required.']],'Data quality checks, tagging and reporting for the content team.'),
+  J(11,'Backend Engineering Student (Go)','Stratus Cloud','Tel Aviv','AllJobs',72,41,'ai','B',[35,40,60,55],[DEG],[['Go and backend services','Your profile has no backend development.'],['CS degree preferred','You study IE.']],'Build backend services in Go for our cloud platform.'),
+  J(12,'QA Automation Student','Pixel Forge','Haifa','LinkedIn',3,35,'ai','B',[30,35,60,40],[DEG],[['Test automation (Selenium)','Not in your profile.']],'Write automated tests for our web products.'),
+];
+const SCANNED = 214;
+
+/* ===================== State ===================== */
+const st = { screen: 'jobs', track: 'all', sort: 'fit', q: '', sel: 1, hidden: new Set(), applied: new Set(), minScore: 40, scanTime: '08:00' };
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const band = s => s >= 80 ? 'green' : s >= 60 ? 'yellow' : 'red';
+const ago = h => h < 24 ? h + 'h' : Math.round(h / 24) + 'd';
+
+/* ===================== Toast ===================== */
+let toastTimer;
+function toast(text, undo) {
+  $('#toast-text').textContent = text;
+  const u = $('#toast-undo');
+  u.hidden = !undo; u.onclick = () => { undo(); $('#toast').classList.remove('show'); };
+  $('#toast').classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => $('#toast').classList.remove('show'), 3500);
+}
+
+/* ===================== Jobs ===================== */
+const visibleJobs = () => jobs.filter(j => !st.hidden.has(j.id) && j.score >= st.minScore);
+function renderJobs() {
+  const base = visibleJobs();
+  const counts = { all: base.length };
+  for (const t in TRACKS) counts[t] = base.filter(j => j.track === t).length;
+  $('#track-pills').innerHTML = [['all', 'All'], ...Object.entries(TRACKS)].map(([k, v]) =>
+    `<button class="pill click ${st.track === k ? 'active' : ''}" data-track="${k}">${v}<span class="n">${counts[k]}</span></button>`).join('');
+
+  const q = st.q.toLowerCase();
+  let list = base.filter(j => (st.track === 'all' || j.track === st.track) &&
+    (!q || (j.title + j.company + j.place + j.posting).toLowerCase().includes(q)));
+  list.sort(st.sort === 'fit' ? (a, b) => b.score - a.score : (a, b) => a.hours - b.hours);
+
+  const hiddenBelow = jobs.filter(j => !st.hidden.has(j.id) && j.score < st.minScore).length;
+  $('#list-note').textContent = `Showing ${list.length} of ${counts.all}` + (hiddenBelow ? ` · ${hiddenBelow} below min score` : '');
+  const newCount = base.filter(j => j.isNew).length;
+  $('#nav-jobs').textContent = newCount ? newCount + ' new' : '';
+  if (st.screen === 'jobs') $('#meta').textContent = `${counts.all} matches · ${newCount} new today · ${SCANNED} scanned`;
+
+  if (!list.some(j => j.id === st.sel)) st.sel = list[0]?.id;
+  const row = j => `<button class="row click ${j.id === st.sel ? 'active' : ''} ${st.applied.has(j.id) ? 'dim' : ''}" data-id="${j.id}">
+      <div class="score ${band(j.score)}">${j.score}</div>
+      <div style="min-width:0"><div class="row-title">${j.isNew ? '<span class="new-dot"></span>' : ''}${esc(j.title)}</div>
+      <div class="row-sub">${esc(j.company)} · ${esc(j.place)}</div></div>
+      <div class="row-right">${st.applied.has(j.id) ? '<span class="badge green">Applied</span>' : `<span class="badge">${j.site}</span>`}<span class="row-time">${ago(j.hours)}</span></div>
+    </button>`;
+  let html = '';
+  if (!list.length) html = '<div class="empty">No jobs match. Try another filter or lower the minimum score in Settings.</div>';
+  else if (st.sort === 'fit') {
+    for (const [name, test] of [['STRONG FIT', s => s >= 80], ['PARTIAL FIT', s => s >= 60 && s < 80], ['WEAK FIT', s => s < 60]]) {
+      const g = list.filter(j => test(j.score));
+      if (g.length) html += `<div class="group-label">${name} · ${g.length}</div>` + g.map(row).join('');
+    }
+  } else {
+    const today = list.filter(j => j.hours < 24), older = list.filter(j => j.hours >= 24);
+    if (today.length) html += `<div class="group-label">TODAY · ${today.length}</div>` + today.map(row).join('');
+    if (older.length) html += `<div class="group-label">EARLIER · ${older.length}</div>` + older.map(row).join('');
+  }
+  $('#rows').innerHTML = html;
+  renderDetail();
+}
+
+function renderDetail() {
+  const j = jobs.find(x => x.id === st.sel);
+  if (!j) { $('#detail').innerHTML = '<div class="empty">Select a job to see why it fits.</div>'; return; }
+  const [letter, cvName, cvWhy] = CVS[j.cv];
+  const applied = st.applied.has(j.id);
+  const metric = (k, v) => `<div class="metric"><div class="k">${k}</div><div class="v">${v}</div><div class="bar"><i style="width:${v}%;background:var(--${band(v)})"></i></div></div>`;
+  $('#detail').innerHTML = `
+    <div class="detail-head">
+      <div class="score ${band(j.score)}">${j.score}</div>
+      <div><h2>${esc(j.title)}</h2><div class="company">${esc(j.company)} · ${esc(j.place)}</div>
+      <div class="tags"><span class="badge green">Student role</span><span class="badge">${TRACKS[j.track]}</span><span class="badge">${j.site}</span>${j.isNew ? '<span class="badge blue">New</span>' : ''}</div></div>
+    </div>
+    <div class="detail-actions">
+      <button class="btn btn-primary click" data-act="open">Open posting ↗</button>
+      <button class="btn btn-tertiary click ${applied ? 'done' : ''}" data-act="apply">${applied ? '✓ Applied' : 'Mark as applied'}</button>
+      <button class="btn btn-ghost click" data-act="hide">Not relevant</button>
+    </div>
+    <div class="card"><h3>Send this CV</h3><div class="cv-pick"><div class="cv-file">${letter}</div>
+      <div><div class="name">${cvName}</div><div class="why">${cvWhy}</div></div>
+      <button class="btn btn-tertiary click" data-act="pdf">Open PDF</button><button class="btn btn-primary click" data-act="tailor">Tailor for this job</button></div></div>
+    <div class="card"><h3>Fit breakdown</h3><div class="breakdown">${metric('Skills', j.b[0])}${metric('Experience', j.b[1])}${metric('Degree', j.b[2])}${metric('Logistics', j.b[3])}</div></div>
+    <div class="card"><h3>Why it fits</h3><ul>${j.fits.map(([t, s]) => `<li><span class="i ok">✓</span><div>${t}<small>${s}</small></div></li>`).join('')}</ul></div>
+    ${j.gaps.length ? `<div class="card"><h3>Gaps to address</h3><ul>${j.gaps.map(([t, s]) => `<li><span class="i gap">!</span><div>${t}<small>${s}</small></div></li>`).join('')}</ul></div>` : ''}
+    <div class="card"><h3>Posting</h3><div class="posting"><p>${esc(j.posting)}</p></div></div>`;
+}
+
+$('#track-pills').addEventListener('click', e => { const p = e.target.closest('.pill'); if (p) { st.track = p.dataset.track; renderJobs(); } });
+$('#sort-seg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  st.sort = b.dataset.sort; $('#sort-seg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+  renderJobs(); $('#rows').scrollTop = 0;
+});
+$('#q').addEventListener('input', e => { st.q = e.target.value; renderJobs(); });
+$('#rows').addEventListener('click', e => { const r = e.target.closest('.row'); if (r) { st.sel = +r.dataset.id; renderJobs(); } });
+$('#detail').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const j = jobs.find(x => x.id === st.sel);
+  if (b.dataset.act === 'open') toast(`Would open the ${j.site} posting in a new tab`);
+  if (b.dataset.act === 'pdf') toast(`Would open ${CVS[j.cv][1]}.pdf`);
+  if (b.dataset.act === 'tailor') { tStart(j.id); go('tailor'); }
+  if (b.dataset.act === 'apply') {
+    st.applied.has(j.id) ? st.applied.delete(j.id) : st.applied.add(j.id);
+    renderJobs(); if (st.applied.has(j.id)) toast('Marked as applied');
+  }
+  if (b.dataset.act === 'hide') {
+    st.hidden.add(j.id); renderJobs();
+    toast(`Hidden “${j.title}”`, () => { st.hidden.delete(j.id); st.sel = j.id; renderJobs(); });
+  }
+});
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input, textarea, [contenteditable="true"]')) return;
+  if (e.key === '/' && st.screen === 'jobs') { e.preventDefault(); $('#q').focus(); }
+  if ((e.key === 'r' || e.key === 'R') && st.screen === 'jobs') scanNow();
+});
+function scanNow() {
+  const b = $('#scan'); if (!b || b.disabled) return;
+  b.disabled = true; b.innerHTML = '<span class="spin"></span>Scanning 4 sources…';
+  setTimeout(() => {
+    const now = new Date(), t = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+    $('#foot-time').textContent = t; b.disabled = false; b.innerHTML = 'Scan now <span class="kbd">R</span>';
+    toast('Scan finished · no new matches since the last scan');
+  }, 1800);
+}
+
+/* ===================== Profile ===================== */
+const profile = {
+  experience: [
+    { t: 'Mechanics Department NCO – team leader of 20–25', d: 'Israeli Navy, Sa’ar-class missile ship · 2021–2023', src: 'CV' },
+    { t: 'Haifa Naval Base Excellence Award', d: '2023', src: 'CV' },
+    { t: 'Youth Counselor & Operations Lead', d: 'Israeli Scouts · 2017–2020', src: 'CV' },
+  ],
+  skills: { 'SQL (T-SQL)': 3, 'Power BI': 2, 'Python': 2, 'Java (OOP)': 1, 'Data modeling': 2, 'LLM validation': 2, 'Excel': 1 },
+  strengths: [
+    { t: 'Leading people under pressure', src: 'Navy' },
+    { t: 'Turning messy processes into systems', src: '2 projects' },
+    { t: 'Critical use of AI tools', src: 'FridgeBeats' },
+  ],
+  projects: [
+    { t: 'FridgeBeats – E-commerce database & analytics', d: '14-table 3NF schema · 18K records · triggers, procedures · Power BI · LLM benchmarking', src: 'fridgebeats.pdf' },
+    { t: 'AI-Powered Productivity Workflow', d: 'Notion + ChatGPT + Zapier, structured outputs between tools', src: 'CV' },
+  ],
+};
+let pending = [
+  { id: 1, kind: 'skill', what: 'Query optimization', src: 'fridgebeats_queries.sql', ev: '-- moved WHERE before the join to reduce rows scanned…' },
+  { id: 2, kind: 'strengths', what: 'Documents where AI tools fail and how to steer them', src: 'fridgebeats_report.pdf', ev: 'ChatGPT merged Customer and Address into one table, breaking 3NF…' },
+  { id: 3, kind: 'strengths', what: 'Turning messy processes into systems', src: 'Navy notes', ev: 'bridged the department officer and the technical team…', merge: true },
+];
+let nextId = 10;
+const KIND = { skill: 'Skill', strengths: 'Strength', projects: 'Project', experience: 'Experience' };
+
+function renderProfile(flashKey) {
+  const fact = (f, key, i) => `<div class="fact ${flashKey === key + i ? 'flash' : ''}"><div><div class="t">${esc(f.t)}</div>${f.d ? `<div class="d">${esc(f.d)}</div>` : ''}</div><span class="src">${esc(f.src)}</span></div>`;
+  $('#f-experience').innerHTML = profile.experience.map((f, i) => fact(f, 'experience', i)).join('');
+  $('#f-strengths').innerHTML = profile.strengths.map((f, i) => fact(f, 'strengths', i)).join('');
+  $('#f-projects').innerHTML = profile.projects.map((f, i) => fact(f, 'projects', i)).join('');
+  $('#f-skills').innerHTML = Object.entries(profile.skills).map(([k, n]) => `<span class="chip ${flashKey === 'skill:' + k ? 'flash' : ''}">${esc(k)}<b>${n}</b></span>`).join('');
+
+  const n = pending.length;
+  $('#review-title').classList.toggle('clear', !n);
+  $('#review-text').textContent = n ? `${n} finding${n > 1 ? 's' : ''} waiting for your review` : 'All caught up';
+  $('#nav-profile').textContent = n ? n + ' to review' : '';
+  $('#review-list').innerHTML = n ? pending.map(p => `
+    <div class="review-card" data-id="${p.id}">
+      <div class="what">${esc(p.what)}</div>
+      <div class="kind">${KIND[p.kind]} · from ${esc(p.src)}${p.merge ? ' · matches an existing item' : ''}</div>
+      <p class="evidence">“${esc(p.ev)}”</p>
+      <div class="review-actions">
+        <button class="btn btn-primary click" data-act="ok">${p.merge ? 'Merge' : 'Approve'}</button>
+        <button class="btn btn-tertiary click" data-act="edit">Edit</button>
+        <button class="btn btn-ghost click" data-act="drop">Discard</button>
+      </div>
+    </div>`).join('') : '<div class="review-empty">New findings from your text and files show up here for you to confirm.</div>';
+  if (st.screen === 'profile') {
+    const facts = profile.experience.length + Object.keys(profile.skills).length + profile.strengths.length + profile.projects.length;
+    $('#meta').textContent = `${facts} facts in your profile`;
+  }
+}
+
+function approve(p) {
+  let key;
+  if (p.kind === 'skill') {
+    profile.skills[p.what] = (profile.skills[p.what] || 0) + 1; key = 'skill:' + p.what;
+  } else {
+    const list = profile[p.kind];
+    const i = list.findIndex(f => f.t.toLowerCase() === p.what.toLowerCase());
+    if (i >= 0) { list[i].src = 'merged'; key = p.kind + i; }
+    else { list.push({ t: p.what, d: p.d, src: p.src }); key = p.kind + (list.length - 1); }
+  }
+  return key;
+}
+
+$('#review-list').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const card = b.closest('.review-card'), id = +card.dataset.id, p = pending.find(x => x.id === id);
+  const what = card.querySelector('.what');
+  if (b.dataset.act === 'edit') {
+    const editing = what.contentEditable === 'true';
+    if (editing) { p.what = what.textContent.trim() || p.what; what.contentEditable = 'false'; b.textContent = 'Edit'; }
+    else { what.contentEditable = 'true'; what.focus(); document.getSelection().selectAllChildren(what); b.textContent = 'Save'; }
+    return;
+  }
+  if (what.contentEditable === 'true') p.what = what.textContent.trim() || p.what;
+  card.classList.add('leaving');
+  setTimeout(() => {
+    pending = pending.filter(x => x.id !== id);
+    if (b.dataset.act === 'ok') { renderProfile(approve(p)); toast(`Added to ${KIND[p.kind] === 'Skill' ? 'Skills' : KIND[p.kind] === 'Strength' ? 'Strengths' : KIND[p.kind] + 's'}`); }
+    else { renderProfile(); toast('Finding discarded', () => { pending.push(p); renderProfile(); }); }
+  }, 180);
+});
+
+/* Simulated extraction: the real app sends the text to the LLM instead */
+const SKILL_WORDS = { 'sql': 'SQL (T-SQL)', 'python': 'Python', 'pandas': 'pandas', 'excel': 'Excel', 'solver': 'Excel Solver', 'power bi': 'Power BI', 'tableau': 'Tableau', 'java': 'Java (OOP)', 'optimization': 'Optimization models', 'simulation': 'Simulation', 'statistics': 'Statistics' };
+function extract(text, src) {
+  const found = [], low = text.toLowerCase();
+  const firstSentence = text.split(/(?<=[.!?])\s/)[0].slice(0, 140);
+  const isProject = /project|course|built|model|case study|assignment/.test(low);
+  found.push({ kind: isProject ? 'projects' : 'experience', what: firstSentence.replace(/^(i |this semester,? i )/i, '').replace(/^\w/, c => c.toUpperCase()).replace(/\.$/, ''), d: 'Added from ' + src, src, ev: firstSentence });
+  for (const [w, name] of Object.entries(SKILL_WORDS)) if (low.includes(w)) {
+    const i = low.indexOf(w), ev = text.slice(Math.max(0, i - 40), i + 50).trim();
+    found.push({ kind: 'skill', what: name, src, ev: '…' + ev + '…', merge: name in profile.skills });
+  }
+  return found.map(f => ({ ...f, id: nextId++ }));
+}
+$('#analyze').addEventListener('click', () => {
+  const ta = $('#story'), text = ta.value.trim();
+  if (text.length < 15) { ta.classList.remove('shake'); void ta.offsetWidth; ta.classList.add('shake'); ta.focus(); toast('Write a sentence or two first'); return; }
+  const b = $('#analyze'); b.disabled = true; b.innerHTML = '<span class="spin"></span>Analyzing…';
+  setTimeout(() => {
+    const items = extract(text, 'your notes');
+    pending.push(...items); ta.value = ''; b.disabled = false; b.textContent = 'Analyze';
+    renderProfile(); toast(`${items.length} finding${items.length > 1 ? 's' : ''} sent to review`);
+  }, 1200);
+});
+const drop = $('#drop'), fileIn = $('#file');
+drop.addEventListener('click', () => fileIn.click());
+['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => handleFiles(e.dataTransfer.files));
+fileIn.addEventListener('change', () => { handleFiles(fileIn.files); fileIn.value = ''; });
+function handleFiles(files) {
+  if (!files.length) return;
+  const names = [...files].map(f => f.name);
+  drop.querySelector('b').textContent = 'Reading ' + names.join(', ') + '…';
+  setTimeout(() => {
+    for (const name of names) pending.push(...extract(`Built a project documented in ${name}: an optimization model in Excel Solver with SQL data prep and Python analysis.`, name));
+    drop.querySelector('b').textContent = 'Drop project files';
+    renderProfile(); toast(`${names.length} file${names.length > 1 ? 's' : ''} read · files were not stored`);
+  }, 1400);
+}
+
+/* ===================== Settings ===================== */
+const sources = [
+  ['in', 'LinkedIn', '1 search per track per day', 'green', 'OK · 58 today', true],
+  ['AJ', 'AllJobs', 'Student jobs section', 'green', 'OK · 71 today', true],
+  ['JM', 'JobMaster', 'Student jobs section', 'green', 'OK · 49 today', true],
+  ['ST', 'SecretTLV', 'English-language jobs in Tel Aviv', 'yellow', '2 pages failed', true],
+];
+// auto: suggested by the LLM from your profile and CVs; the rest you typed yourself
+const K = (w, auto = true) => ({ w, auto });
+const keywords = {
+  data: [K('data analyst'), K('BI analyst'), K('SQL'), K('Power BI')],
+  ai: [K('AI solutions'), K('forward deployed'), K('implementation', false)],
+  product: [K('product operations'), K('project coordinator', false)],
+  ie: [K('operations planning'), K('production planning'), K('industrial engineering')],
+};
+const REFRESH_SUGGEST = { data: 'reporting analyst', ai: 'LLM', product: 'process improvement', ie: 'supply chain' };
+const trackCv = { data: 'C', ai: 'B', product: 'A', ie: 'A' };
+let dirty = false;
+function markDirty() { dirty = true; const s = $('#save'); if (s) s.disabled = false; }
+
+function renderSettings() {
+  $('#sources').innerHTML = sources.map((s, i) => `<div class="setting"><div class="site-icon">${s[0]}</div><div><div class="t">${s[1]}</div><div class="d">${s[2]}</div></div>
+    <div class="end">${s[5] ? `<span class="badge ${s[3]}">${s[4]}</span>` : '<span class="badge">Off</span>'}<button class="toggle click ${s[5] ? 'on' : ''}" data-src="${i}"></button></div></div>`).join('');
+  $('#tracks').innerHTML = Object.entries(keywords).map(([k, words]) => `<div class="setting" style="align-items:flex-start"><div style="width:150px;flex:none"><div class="t">${TRACKS[k]}</div><div class="d">CV version ${trackCv[k]}</div></div>
+    <div class="kw" data-track="${k}">${words.map((w, i) => `<span class="chip ${w.fresh ? 'flash' : ''}" title="${w.auto ? 'Suggested from your profile' : 'Added by you'}">${w.auto ? '<span class="auto-dot"></span>' : ''}${esc(w.w)}<button class="x" data-i="${i}" title="Remove">×</button></span>`).join('')}<button class="chip add click">+ Add</button></div></div>`).join('');
+  Object.values(keywords).flat().forEach(w => delete w.fresh);
+  const on = sources.filter(s => s[5]).length;
+  $('#foot-sources').textContent = on + ' source' + (on === 1 ? '' : 's');
+}
+$('#sources').addEventListener('click', e => {
+  const t = e.target.closest('[data-src]'); if (!t) return;
+  sources[+t.dataset.src][5] = !sources[+t.dataset.src][5]; renderSettings(); markDirty();
+});
+$('#tracks').addEventListener('click', e => {
+  const kw = e.target.closest('.kw'); if (!kw) return;
+  const words = keywords[kw.dataset.track];
+  if (e.target.matches('.x')) { words.splice(+e.target.dataset.i, 1); renderSettings(); markDirty(); }
+  if (e.target.matches('.add')) {
+    const input = document.createElement('input'); input.placeholder = 'New keyword';
+    e.target.replaceWith(input); input.focus();
+    const commit = () => { const v = input.value.trim(); if (v) { words.push(K(v, false)); markDirty(); } renderSettings(); };
+    input.addEventListener('keydown', ev => { if (ev.key === 'Enter') commit(); if (ev.key === 'Escape') renderSettings(); });
+    input.addEventListener('blur', commit);
+  }
+});
+$('#kw-refresh').addEventListener('click', () => {
+  const b = $('#kw-refresh'); b.disabled = true; b.innerHTML = '<span class="spin"></span>Reading profile…';
+  setTimeout(() => {
+    let n = 0;
+    for (const [t, w] of Object.entries(REFRESH_SUGGEST))
+      if (!keywords[t].some(x => x.w.toLowerCase() === w.toLowerCase())) { keywords[t].push({ w, auto: true, fresh: true }); n++; }
+    b.disabled = false; b.textContent = 'Refresh from profile';
+    renderSettings(); if (n) markDirty();
+    toast(n ? `${n} new keyword${n > 1 ? 's' : ''} suggested from your profile` : 'Keywords are already up to date');
+  }, 1100);
+});
+document.querySelectorAll('[data-dirty]').forEach(t => t.addEventListener('click', () => { t.classList.toggle('on'); markDirty(); }));
+
+/* Time picker: 48 slots, 30-minute steps */
+const times = Array.from({ length: 48 }, (_, i) => String(Math.floor(i / 2)).padStart(2, '0') + ':' + (i % 2 ? '30' : '00'));
+function renderTimes() {
+  const period = h => h < 6 ? 'Night' : h < 12 ? 'Morning' : h < 18 ? 'Afternoon' : 'Evening';
+  let html = '', last = '';
+  for (const t of times) {
+    const p = period(+t.slice(0, 2));
+    if (p !== last) { html += `<div class="period">${p}</div>`; last = p; }
+    html += `<button class="click ${t === st.scanTime ? 'sel' : ''}" data-t="${t}">${t}</button>`;
+  }
+  $('#time-list').innerHTML = html;
+}
+$('#time-btn').addEventListener('click', e => {
+  e.stopPropagation();
+  const pop = $('#time-pop'); pop.classList.toggle('open');
+  pop.classList.toggle('up', window.innerHeight - $('#time-btn').getBoundingClientRect().bottom < 290);
+  if (pop.classList.contains('open')) { renderTimes(); const sel = $('#time-list .sel'); $('#time-list').scrollTop = sel.offsetTop - 80; }
+});
+$('#time-list').addEventListener('click', e => {
+  const b = e.target.closest('[data-t]'); if (!b) return;
+  st.scanTime = b.dataset.t; $('#time-val').textContent = st.scanTime; $('#time-pop').classList.remove('open'); markDirty();
+});
+$('#time-btn').addEventListener('keydown', e => {
+  if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+  e.preventDefault(); const i = times.indexOf(st.scanTime) + (e.key === 'ArrowDown' ? 1 : -1);
+  st.scanTime = times[(i + 48) % 48]; $('#time-val').textContent = st.scanTime; markDirty();
+  if ($('#time-pop').classList.contains('open')) renderTimes();
+});
+document.addEventListener('click', e => { if (!e.target.closest('.timepick')) $('#time-pop').classList.remove('open'); });
+
+$('#min-score').addEventListener('input', e => { st.minScore = +e.target.value; $('#min-val').textContent = st.minScore; renderJobs(); markDirty(); });
+
+/* ===================== Tailor CV ===================== */
+const JOB_KW = {
+  1: ['SQL', 'Power BI', 'Python', 'pandas', 'reporting', 'ad-hoc analyses', 'KPIs', 'stakeholders'],
+  2: ['SQL', 'Python', 'LLM', 'customers', 'workflows', 'communication', 'APIs'],
+  3: ['Excel', 'KPIs', 'scheduling', 'operations research', 'process improvement', 'stakeholders', 'capacity planning'],
+  4: ['SQL', 'KPIs', 'funnels', 'A/B testing', 'dashboards', 'statistics', 'reporting'],
+  5: ['customers', 'integrations', 'APIs', 'requirements', 'SQL', 'workflows'],
+  6: ['scheduling', 'reporting', 'stakeholders', 'coordination', 'MS Project', 'Monday.com'],
+  7: ['planning', 'inventory', 'Excel', 'SAP', 'process improvement', 'reporting'],
+  8: ['Power BI', 'SQL Server', 'data modeling', 'reporting', 'ETL', 'SSIS'],
+  9: ['documentation', 'stakeholders', 'process improvement', 'Excel', 'launches'],
+  10: ['data quality', 'reporting', 'Excel', 'SQL'],
+  11: ['Go', 'backend', 'APIs', 'microservices'],
+  12: ['Python', 'test automation', 'Selenium', 'QA'],
+};
+// Terms the profile can back up (the real app derives this from the profile facts)
+const PROFILE_TERMS = new Set(['sql', 'sql server', 'power bi', 'python', 'excel', 'java', 'data modeling', 'dashboards', 'reporting', 'kpis',
+  'stakeholders', 'ad-hoc analyses', 'llm', 'workflows', 'process improvement', 'scheduling', 'planning', 'operations research', 'statistics',
+  'coordination', 'requirements', 'documentation', 'communication', 'inventory', 'customers']);
+// Where an added keyword reads naturally (append a phrase to that line). Anything else goes to the skills line.
+const KW_EDIT = {
+  'reporting': ['fb3', ', reused for recurring reporting'],
+  'kpis': ['fb2', ' and the KPIs to track them'],
+  'ad-hoc analyses': ['fb2', ', plus ad-hoc analyses'],
+  'stakeholders': ['nav3', ', keeping stakeholders aligned'],
+  'communication': ['nav3', ' through clear, regular communication'],
+  'process improvement': ['nav1', ', driving process improvement'],
+  'workflows': ['wf1', ' to automate a team’s workflows'],
+  'customers': ['fb1', ' based on how its customers order'],
+  'requirements': ['wf1', ' from user requirements'],
+  'coordination': ['nav1', ' and cross-team coordination'],
+  'documentation': ['fb4', ' in written documentation'],
+  'inventory': ['fb2', ', including inventory focus'],
+  'operations research': ['skills', ''],
+};
+const CV_TEXT = {
+  A: { sum: 'Third-year Industrial Engineering & Management student and former Israeli Navy team leader of 20–25 mechanics. Turns loosely defined operational problems into structured processes, data models and AI-assisted workflows.',
+       nav1: 'Ran day-to-day operations of the department: planned daily work, allocated tasks and managed schedules and leave for 20–25 personnel',
+       nav2: 'Kept engines and ship systems operational despite recurring failures, contributing to the ship logging the most days at sea of the 15 ships in its flotilla',
+       nav3: 'Served as the link between the department officer and the team, translating command priorities into work plans and reporting progress upward',
+       fb1: 'Mapped a real e-commerce company’s end-to-end order process and translated it into a data model and a normalized 14-table database',
+       fb2: 'Defined business questions and answered them with SQL on an 18K-record dataset',
+       fb3: 'Automated order-total and cancellation logic to prevent financial errors, and presented results in a Power BI dashboard',
+       fb4: 'Benchmarked ChatGPT against the team’s own data model and documented where the LLM failed and how to steer it',
+       wf1: 'Designed a workflow integrating Notion, ChatGPT and Zapier with structured outputs at each step',
+       skills: 'Project planning, process mapping, stakeholder coordination · SQL (T-SQL), Python, Java, Power BI, Excel' },
+  B: { sum: 'Third-year Industrial Engineering & Management student with hands-on SQL, Python and Java and a practical, critical approach to building with LLMs. Former Israeli Navy team leader.',
+       nav1: 'Ran daily operations of a technical department: task allocation, scheduling and leave approvals',
+       nav2: 'Received the Haifa Naval Base Excellence Award (2023)',
+       nav3: 'Bridged the department officer and the technical team, turning priorities into executable work plans under tight timelines',
+       fb1: 'Analyzed a real e-commerce site’s order workflow and designed the system from scratch: ERD, 3NF and a 14-table schema',
+       fb2: 'Wrote advanced analytical queries (RANK, LAG, running totals, multi-step CTEs) on an 18K-record dataset',
+       fb3: 'Implemented views, functions, a trigger that keeps order totals consistent and a stored procedure, visualized in Power BI',
+       fb4: 'Used an LLM to optimize queries and validated every change; benchmarked LLM-generated data models and documented the failure modes',
+       wf1: 'Designed an automated workflow connecting Notion, ChatGPT and Zapier, with structured LLM outputs passed between tools',
+       skills: 'Python, Java (OOP), SQL (T-SQL) · ERD, normalization, SQL Server, Power BI, Excel · LLM prompting and output validation' },
+  C: { sum: 'Third-year Industrial Engineering & Management student with strong SQL and a business-first approach to data: from raw data and data models to dashboards and recommendations.',
+       nav1: 'Ran day-to-day operations of the department: task allocation, work schedules and leave approvals',
+       nav2: 'Received the Haifa Naval Base Excellence Award (2023)',
+       nav3: 'Tracked task progress and readiness and reported status to the department officer, turning priorities into executable plans',
+       fb1: 'Built a 14-table relational data model (ERD, 3NF) and loaded an 18K-record dataset simulating 3,000 orders from 600 customers',
+       fb2: 'Translated business questions into SQL analyses: VIP segmentation, purchase momentum (LAG, running totals) and revenue ranking (RANK)',
+       fb3: 'Created reusable views and functions plus a trigger that keeps order totals accurate, and presented results in Power BI',
+       fb4: 'Used GenAI to optimize query performance and validated results against the original queries',
+       wf1: 'Designed a workflow integrating Notion, ChatGPT and Zapier with structured, trackable outputs',
+       skills: 'SQL (T-SQL), Power BI, Excel, data modeling · Statistics & hypothesis testing, optimization · Python, Java, LLM output validation' },
+};
+const T = { job: 1, cv: 'C', base: {}, text: {}, pend: [], log: [], extraTerms: new Set() };
+let tEid = 1;
+const stem = k => k.toLowerCase().replace(/(ing|es|s)$/, '');
+function tStart(jobId, cv) {
+  const j = jobs.find(x => x.id === jobId) || visibleJobs()[0];
+  T.job = j.id; T.cv = cv || j.cv; T.base = { ...CV_TEXT[T.cv] }; T.text = { ...T.base }; T.pend = []; T.log = [];
+  const k = classify();
+  const m = k.filter(x => x.s === 'match').map(x => `<span class="km">${x.k}</span>`);
+  const c = k.filter(x => x.s === 'can').map(x => `<span class="k">${x.k}</span>`);
+  const x = k.filter(x => x.s === 'miss').map(x => `<span class="kx">${x.k}</span>`);
+  let msg = `I read the <b>${esc(j.title)}</b> posting at ${esc(j.company)}. CV version <b>${T.cv}</b> already covers ${m.join(', ') || 'none of its keywords'}.`;
+  if (c.length) msg += `<br><br>Your profile backs up ${c.join(', ')}, so I can work ${c.length > 1 ? 'them' : 'it'} in. Click a yellow keyword or ask me to suggest all edits.`;
+  if (x.length) msg += `<br><br>${x.join(', ')} ${x.length > 1 ? 'aren’t' : 'isn’t'} in your profile, so I won’t add ${x.length > 1 ? 'them' : 'it'}. If you do have that experience, tell me about it here.`;
+  if (T.cv !== j.cv) msg += `<br><br>For this job I’d recommend version <b>${j.cv}</b>.`;
+  T.log.push({ who: 'bot', html: msg });
+  renderTailor();
+}
+function cvWords() { return Object.values(T.text).join(' ').toLowerCase(); }
+function classify(useBase) {
+  const words = useBase ? Object.values(T.base).join(' ').toLowerCase() : cvWords();
+  return (JOB_KW[T.job] || []).map(k => ({
+    k, s: words.includes(stem(k)) ? 'match' : (PROFILE_TERMS.has(k.toLowerCase()) || T.extraTerms.has(k.toLowerCase())) ? 'can' : 'miss',
+    pending: T.pend.some(p => p.kws.includes(k)),
+  }));
+}
+function pct(list) { return list.length ? Math.round(100 * list.filter(x => x.s === 'match').length / list.length) : 0; }
+function proposeKw(k) {
+  if (T.pend.some(p => p.kws.includes(k))) return null;
+  const [id, add] = KW_EDIT[k.toLowerCase()] || ['skills', ''];
+  const phrase = id === 'skills' || !add ? ' · ' + k : add;
+  const same = T.pend.find(p => p.id === id);
+  if (same) { same.neu += phrase; same.kws.push(k); return same; }   // two keywords on one line: one combined edit
+  const p = { eid: tEid++, id, kws: [k], old: T.text[id], neu: T.text[id] + phrase }; T.pend.push(p); return p;
+}
+const SECTION_OF = { sum: 'the summary', nav1: 'your Navy experience', nav2: 'your Navy experience', nav3: 'your Navy experience', fb1: 'FridgeBeats', fb2: 'FridgeBeats', fb3: 'FridgeBeats', fb4: 'FridgeBeats', wf1: 'the AI workflow project', skills: 'the skills line' };
+
+function renderTailor(flashId) {
+  const j = jobs.find(x => x.id === T.job);
+  $('#t-job-btn').innerHTML = `<span class="mini ${band(j.score)}">${j.score}</span><span class="t">${esc(j.title)} · <span style="color:var(--mute)">${esc(j.company)}</span></span><svg viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg>`;
+  $('#t-cv').innerHTML = ['A', 'B', 'C'].map(v => `<button class="click ${v === T.cv ? 'on' : ''}" data-cv="${v}" title="${CVS[v][1]}">CV ${v}${v === j.cv ? '<span class="rec"></span>' : ''}</button>`).join('');
+  const now = classify(), before = pct(classify(true)), p = pct(now);
+  $('#t-pct').textContent = p + '%';
+  $('#t-from').innerHTML = p > before ? `<span class="up">▲ ${p - before}</span> <span>from ${before}% in the original</span>` : `of the posting’s ${now.length} keywords`;
+  $('#t-kw').innerHTML = now.map(x => x.s === 'match'
+    ? `<span class="kwc match">✓ ${esc(x.k)}</span>`
+    : `<button class="kwc ${x.s} click" data-kw="${esc(x.k)}" title="${x.s === 'can' ? 'Suggest an edit' : 'Not in your profile'}">${x.s === 'can' ? (x.pending ? '… ' : '+ ') : ''}${esc(x.k)}</button>`).join('');
+  $('#t-paper-note').textContent = `Preview · ${CVS[T.cv][1]}`;
+  $('#t-pending-note').textContent = T.pend.length ? `${T.pend.length} suggested edit${T.pend.length > 1 ? 's' : ''} to review` : '';
+  const line = id => {
+    const p = T.pend.find(x => x.id === id);
+    let html;
+    if (!p) html = esc(T.text[id]);
+    else if (p.neu.startsWith(p.old)) html = esc(p.old) + '<ins>' + esc(p.neu.slice(p.old.length)) + '</ins>';
+    else html = '<del>' + esc(p.old) + '</del> <ins>' + esc(p.neu) + '</ins>';
+    if (p) html += `<span class="edit-tools"><button data-acc="${p.eid}">Accept</button><button data-rej="${p.eid}">Reject</button></span>`;
+    return `<span class="${flashId === id ? 'accepted' : ''}">${html}</span>`;
+  };
+  $('#t-paper').innerHTML = `
+    <h4>Alon Goldman</h4><div class="contact">Tel Aviv, Israel · linkedin.com/in/alon-goldman</div>
+    <div class="para">${line('sum')}</div>
+    <h5>Education</h5><div class="role">Ben-Gurion University of the Negev — B.Sc. Industrial Engineering & Management (3rd year)</div>
+    <h5>Projects</h5><div class="role">FridgeBeats – E-Commerce Database System</div>
+    <ul><li>${line('fb1')}</li><li>${line('fb2')}</li><li>${line('fb3')}</li><li>${line('fb4')}</li></ul>
+    <div class="role">AI-Powered Productivity Workflow</div><ul><li>${line('wf1')}</li></ul>
+    <h5>Experience</h5><div class="role">Israeli Navy – Mechanics Department NCO, team leader of 20–25</div>
+    <ul><li>${line('nav1')}</li><li>${line('nav2')}</li><li>${line('nav3')}</li></ul>
+    <h5>Skills</h5><div class="para">${line('skills')}</div>`;
+  $('#t-log').innerHTML = T.log.map(m => m.who === 'typing'
+    ? '<div class="msg bot"><span class="typing"><i></i><i></i><i></i></span></div>'
+    : `<div class="msg ${m.who}">${m.html}</div>`).join('');
+  $('#t-log').scrollTop = 1e6;
+}
+function botSay(html, then) {
+  T.log.push({ who: 'typing' }); renderTailor();
+  setTimeout(() => { T.log.pop(); T.log.push({ who: 'bot', html }); if (then) then(); renderTailor(); }, 700);
+}
+function suggestAll() {
+  const kws = classify().filter(x => x.s === 'can' && !x.pending).map(x => x.k);
+  const made = kws.map(k => [k, proposeKw(k)]).filter(([, p]) => p);
+  if (!made.length) return 'There’s nothing more I can add from your profile for this posting.';
+  return `I suggested ${made.length} keyword${made.length > 1 ? 's' : ''} in the preview:<br>` +
+    made.map(([k, p]) => `· <span class="k">${esc(k)}</span> in ${SECTION_OF[p.id]}`).join('<br>') + '<br><br>Accept or reject each edit on the CV.';
+}
+function tSend(text) {
+  text = text.trim(); if (!text) return;
+  T.log.push({ who: 'me', html: esc(text) });
+  const low = text.toLowerCase(), j = jobs.find(x => x.id === T.job);
+  const missing = classify().filter(x => x.s === 'miss' && low.includes(x.k.toLowerCase()));
+  if (missing.length && !/^why/.test(low)) {
+    const k = missing[0].k;
+    T.extraTerms.add(k.toLowerCase());
+    pending.push({ id: nextId++, kind: 'skill', what: k, src: 'Tailor chat', ev: text.slice(0, 120) });
+    renderProfile();
+    const p = proposeKw(k);
+    return botSay(`Thanks. I sent <span class="k">${esc(k)}</span> to your Profile review so it’s on record, and suggested adding it to ${SECTION_OF[p.id]}. Only accept it if it’s accurate.`);
+  }
+  if (/accept|apply/.test(low)) {
+    const n = T.pend.length; T.pend.forEach(p => T.text[p.id] = p.neu); T.pend = [];
+    return botSay(n ? `Accepted all ${n} edits.` : 'There are no suggestions waiting right now.');
+  }
+  if (/suggest|all edits|improve|optimi/.test(low)) return botSay(suggestAll());
+  if (/title|summary|headline/.test(low)) {
+    if (T.pend.some(p => p.id === 'sum')) return botSay('There’s already a suggested change to the summary. Accept or reject it first.');
+    const old = T.text.sum;
+    const neu = old.replace(/^Third-year Industrial Engineering & Management student/, `Third-year Industrial Engineering & Management student looking for a ${j.title.replace(/\s*[–-]\s*Student$/i, '').replace(/ Student$/i, '')} role`);
+    T.pend.push({ eid: tEid++, id: 'sum', kws: [], old, neu });
+    return botSay(`I suggested opening your summary with the job title, <b>${esc(j.title)}</b>, so a recruiter sees the match in the first line.`);
+  }
+  if (/why|version/.test(low)) return botSay(`For this posting I’d send <b>${CVS[j.cv][1]}</b>. ${CVS[j.cv][2]}` + (T.cv !== j.cv ? ` You’re currently on version ${T.cv}.` : ''));
+  if (/short|page|length|long/.test(low)) return botSay('It still fits on one page. If an edit pushes it over, I’ll suggest which line to trim.');
+  botSay('In the real app Gemini would answer this. In the mockup, try: “suggest all edits”, “match the job title”, “accept all”, or tell me about a skill from the grey list.');
+}
+$('#t-job-btn').addEventListener('click', e => {
+  e.stopPropagation();
+  const pop = $('#t-job-pop');
+  pop.innerHTML = visibleJobs().sort((a, b) => b.score - a.score).map(j => `<button class="click ${j.id === T.job ? 'sel' : ''}" data-job="${j.id}"><span class="mini ${band(j.score)}">${j.score}</span>${esc(j.title)}<span class="co">${esc(j.company)}</span></button>`).join('');
+  pop.classList.toggle('open');
+});
+$('#t-job-pop').addEventListener('click', e => { const b = e.target.closest('[data-job]'); if (b) { $('#t-job-pop').classList.remove('open'); tStart(+b.dataset.job); } });
+document.addEventListener('click', e => { if (!e.target.closest('.jobpick')) $('#t-job-pop').classList.remove('open'); });
+$('#t-cv').addEventListener('click', e => { const b = e.target.closest('[data-cv]'); if (b && b.dataset.cv !== T.cv) tStart(T.job, b.dataset.cv); });
+$('#t-kw').addEventListener('click', e => {
+  const b = e.target.closest('[data-kw]'); if (!b) return;
+  const k = b.dataset.kw;
+  if (b.classList.contains('miss')) return botSay(`<span class="kx">${esc(k)}</span> isn’t in your profile, so I won’t put it on your CV. If you have real experience with it, tell me where you used it.`);
+  const p = proposeKw(k);
+  if (p) botSay(`Suggested adding <span class="k">${esc(k)}</span> to ${SECTION_OF[p.id]}. It’s highlighted in green on the CV.`);
+});
+$('#t-paper').addEventListener('click', e => {
+  const a = e.target.closest('[data-acc]'), r = e.target.closest('[data-rej]');
+  if (!a && !r) return;
+  const eid = +(a || r).dataset[a ? 'acc' : 'rej'], p = T.pend.find(x => x.eid === eid);
+  T.pend = T.pend.filter(x => x !== p);
+  if (a) { T.text[p.id] = p.neu; renderTailor(p.id); } else renderTailor();
+});
+$('#t-send').addEventListener('click', () => { tSend($('#t-input').value); $('#t-input').value = ''; });
+$('#t-input').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#t-send').click(); } });
+$('#t-quick').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (b) tSend(b.dataset.q); });
+
+/* ===================== Navigation ===================== */
+const ACTIONS = {
+  jobs: '<button class="btn btn-tertiary click" id="scan">Scan now <span class="kbd">R</span></button>',
+  profile: '<button class="btn btn-tertiary click" id="export">Export as text</button>',
+  settings: '<button class="btn btn-primary click" id="save" disabled>Save changes</button>',
+  tailor: '<button class="btn btn-tertiary click" id="t-draft">Save as new draft</button><button class="btn btn-primary click" id="t-pdf">Export PDF</button>',
+};
+const TITLES = { jobs: 'Jobs', profile: 'Profile', tailor: 'Tailor CV', settings: 'Settings' };
+function go(key) {
+  st.screen = key;
+  document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.screen === key));
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === 'screen-' + key));
+  $('#title').textContent = TITLES[key];
+  $('#meta').textContent = key === 'settings' ? 'Changes apply from the next scan' : key === 'tailor' ? 'Rewords your CV with facts from your profile, never new ones' : '';
+  if (key === 'tailor' && !T.log.length) tStart(st.sel);
+  $('#actions').innerHTML = ACTIONS[key];
+  if (key === 'settings' && dirty) $('#save').disabled = false;
+  renderJobs(); renderProfile();
+}
+document.querySelectorAll('.nav-item').forEach(b => b.addEventListener('click', () => go(b.dataset.screen)));
+$('#actions').addEventListener('click', e => {
+  if (e.target.closest('#scan')) scanNow();
+  if (e.target.closest('#export')) toast('Would download your profile as a text file');
+  if (e.target.closest('#save')) { dirty = false; $('#save').disabled = true; toast('Settings saved'); }
+  if (e.target.closest('#t-draft')) toast(`Saved as draft “${CVS[T.cv][0]} – ${jobs.find(x => x.id === T.job).company}”`);
+  if (e.target.closest('#t-pdf')) toast(T.pend.length ? 'Accept or reject the suggested edits first' : 'Would export the tailored CV as a PDF');
+});
+
+renderSettings();
+go('jobs');
+</script>
+</body>
+</html>
