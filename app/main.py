@@ -65,8 +65,13 @@ class StatusIn(BaseModel):
 @app.post("/api/jobs/{job_id}/status")
 def set_job_status(job_id: int, body: StatusIn):
     with db.connect() as c:
-        if not c.execute("UPDATE jobs SET status = ? WHERE id = ?", (body.status, job_id)).rowcount:
+        row = c.execute("SELECT status FROM jobs WHERE id = ?", (job_id,)).fetchone()
+        if not row:
             raise HTTPException(404, "No such job")
+        c.execute("UPDATE jobs SET status = ? WHERE id = ?", (body.status, job_id))
+    if "applied" in (row["status"], body.status) and row["status"] != body.status:
+        preferences.rescore_all()      # applied jobs teach the ranking what you want more of
+        return {"ok": True, "rescored": True, "preferences": preferences.learned()}
     return {"ok": True}
 
 

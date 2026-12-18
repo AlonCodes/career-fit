@@ -114,7 +114,7 @@ function renderDetail() {
       <div class="score ${band(j.score)}">${j.score}</div>
       <div><h2 dir="auto">${esc(j.title)}</h2><div class="company" dir="auto">${esc(j.company || '?')}${j.location ? ' · ' + esc(j.location) : ''}</div>
       <div class="tags">${j.is_student ? '<span class="badge green">Student role</span>' : '<span class="badge red">Not a student role</span>'}<span class="badge">${TRACKS[j.track] || j.track}</span><span class="badge">${SITES[j.source]?.[1] || j.source}</span>${j.isNew ? '<span class="badge blue">New</span>' : ''}</div>
-      ${adj.map(x => `<div class="adjust">${esc(x)}</div>`).join('')}</div>
+      ${adj.map(x => `<div class="adjust ${x.startsWith('+') ? 'up' : ''}">${esc(x)}</div>`).join('')}</div>
     </div>
     <div class="detail-actions">
       <button class="btn btn-primary click" data-act="open">Open posting ↗</button>
@@ -135,8 +135,9 @@ function renderDetail() {
 }
 
 async function setStatus(j, status) {
-  await api(`/api/jobs/${j.id}/status`, { body: { status } });
+  const d = await api(`/api/jobs/${j.id}/status`, { body: { status } });
   j.status = status; j.isNew = false;
+  return d;
 }
 
 $('#track-pills').addEventListener('click', e => { const p = e.target.closest('.pill'); if (p) { st.track = p.dataset.track; renderJobs(); } });
@@ -161,8 +162,13 @@ $('#detail').addEventListener('click', async e => {
     if (act === 'pdf') window.open(`/api/cvs/${j.cv_version || 'A'}/pdf`, '_blank', 'noopener');
     if (act === 'tailor') { go('tailor'); tStart(j.id); }
     if (act === 'apply') {
-      await setStatus(j, j.status === 'applied' ? 'seen' : 'applied'); renderJobs();
-      if (j.status === 'applied') toast('Marked as applied');
+      const before = (await api('/api/preferences')).applied;
+      const d = await setStatus(j, j.status === 'applied' ? 'seen' : 'applied');
+      if (d.rescored) await loadJobs(); else renderJobs();
+      const p = d.preferences;
+      // Mirrors app/preferences.py: boosts start from the 3rd applied job
+      if (j.status === 'applied') toast(p && p.applied >= 3 && before < p.applied
+        ? `Marked as applied · jobs like this now rank a little higher` : 'Marked as applied');
     }
     if (act === 'hide') { $('#reason-pop').classList.toggle('open'); e.stopPropagation(); }
     if (act === 'reason') {

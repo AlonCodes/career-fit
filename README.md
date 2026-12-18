@@ -33,7 +33,9 @@ The scoring was tuned against a frozen set of 30 real postings (`eval/`), each r
 | 4 | Score must include the gates | 14.2 | 17/24 | +4.9 |
 | 5 | Degree time computed in code, English student signals | 12.0 | 21/25 | +1.5 |
 
-Round 5's biggest remaining "miss" is a job that asks for two more years of studies: the judges overlooked that line, and the app is right to rule it out. Hand labels (`eval/my_labels.csv`) and outside models are the next check, so the app is not just tuned to agree with one model family.
+To check the app wasn't just tuned to agree with one model family, the same anonymized packet went to ChatGPT, Grok and Le Chat. They ranked the jobs much like the Claude panel and agreed on the CV version in 24 of 25 jobs, but scored about 12 points higher overall: they are more lenient than the app on jobs with exactly one unmet requirement (a missing language, another major, required experience). Their one shared objection was a strong job the candidate misses by a single semester of "time left in the degree", so near misses like that are now a warning instead of a dealbreaker.
+
+Hand labels were dropped in favour of learning from real use: every "Not relevant" click carries a reason that becomes a small penalty, and every "Mark as applied" teaches it which kinds of work and skills to rank a little higher (never past a dealbreaker).
 
 ```powershell
 .venv\Scripts\python eval\build_testset.py 30   # freeze a test set and write the packet for outside reviewers
@@ -59,5 +61,5 @@ The API docs are at http://127.0.0.1:8000/docs. The design reference for the UI 
 - [x] UI connected to the API: jobs, profile, tailor, settings
 - [x] Daily scan
 - [x] Evaluation against an LLM judge panel
-- [ ] Evaluation against my own labels and outside models
+- [x] Evaluation against outside models (ChatGPT, Grok, Le Chat)
 - [ ] Mobile layout

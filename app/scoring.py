@@ -117,6 +117,35 @@ def _profile_text() -> str:
 GRADUATION = re.compile(r"expected\s*(?:graduation\s*)?(?:[A-Za-z]+\s+)?(20\d\d)", re.I)
 
 
+def semesters_left(profile: str, today: date | None = None) -> int | None:
+    """Semesters still to start before graduation (fall starts in October, spring in March). None if the CV has no date."""
+    m = GRADUATION.search(profile)
+    if not m:
+        return None
+    today, grad = today or date.today(), date(int(m.group(1)), 7, 31)
+    return sum(1 for y in range(today.year, grad.year + 1) for mo in (3, 10) if today < date(y, mo, 1) < grad)
+
+
+TIME_LEFT = re.compile(r"יתרת לימודים|left|remaining|נותר", re.I)
+REQUIRED_SEMESTERS = [(re.compile(r"שנתיים|\b2\s*(?:years?|שנים)|two years|4 semesters|4 סמסטרים", re.I), 4),
+                      (re.compile(r"שנה וחצי|1\.5\s*years?|3 semesters|3 סמסטרים", re.I), 3),
+                      (re.compile(r"שנה אחת|\bשנה\b|\b1\s*year|one year|2 semesters|2 סמסטרים", re.I), 2)]
+
+
+def soften_near_miss(gates: list, left: int | None) -> None:
+    """A "N semesters left" requirement the candidate misses by exactly one semester becomes a warning (mandatory=False)
+    instead of a dealbreaker. Done in code so it doesn't depend on the model following the prompt."""
+    if left is None:
+        return
+    for g in gates:
+        text = f"{g.requirement} {g.quote}"
+        if g.kind != "degree_completed" or g.candidate_meets or not TIME_LEFT.search(text):
+            continue
+        need = next((n for rx, n in REQUIRED_SEMESTERS if rx.search(text)), None)
+        if need is not None and need - left == 1:
+            g.mandatory = False
+
+
 def study_time_left(profile: str, today: date | None = None) -> str:
     """Turn the CV's "Expected 2028" into how much of the degree is left, so the model can judge
     requirements like "at least two years of studies left" instead of guessing."""
@@ -132,15 +161,24 @@ def study_time_left(profile: str, today: date | None = None) -> str:
     starts = [date(y, mo, 1) for y in range(today.year, grad.year + 1) for mo in (3, 10)]
     later = sum(1 for s in starts if today < s < grad)
     years = months / 12
-    # Spell out the verdicts: small models get "1.6 >= 2" wrong when left to compare themselves
-    verdict = lambda ok: "MET" if ok else "NOT met"
+
+    # Spell out the verdicts: small models get "1.6 >= 2" wrong when left to compare themselves.
+    # One semester short is a near miss that employers often accept (all 7 reviewers rated such a job ~80),
+    # so it is reported as unmet but not mandatory: a visible warning, not a dealbreaker.
+    def at_least(semesters: int) -> str:
+        if later >= semesters:
+            return "MET"
+        if later == semesters - 1:
+            return "NOT met, but only one semester short: record it with mandatory=false (a near miss, not a dealbreaker)"
+        return "NOT met"
+
     return (f"Today is {today.isoformat()}. Expected graduation is {m.group(1)} (assume July), so about {years:.1f} years "
             f"of studies are left: the rest of the current semester plus {later} more.\n"
             f"Time-left requirements (יתרת לימודים), as degree_completed gates: "
-            f"\"at least 2 years / 4 semesters left\" is {verdict(years >= 2)}; "
-            f"\"at least 1.5 years / 3 semesters left\" is {verdict(later >= 3)}; "
-            f"\"at least 1 year / 2 semesters left\" is {verdict(years >= 1)}; "
-            f"\"graduates or at most one semester left\" is {verdict(later <= 1)}.")
+            f"\"at least 2 years / 4 semesters left\" is {at_least(4)}; "
+            f"\"at least 1.5 years / 3 semesters left\" is {at_least(3)}; "
+            f"\"at least 1 year / 2 semesters left\" is {at_least(2)}; "
+            f"\"graduates or at most one semester left\" is {'MET' if later <= 1 else 'NOT met'}.")
 
 
 # On-site work here is too far for someone living in Tel Aviv and studying in Be'er Sheva. Checked in code because the
@@ -214,8 +252,10 @@ Assess each of the {len(jobs)} jobs below independently. Return one entry per jo
 
 {chr(10).join(blocks)}"""
     result = llm.generate(prompt, BatchAnalysis, system=SYSTEM)
+    left = semesters_left(profile)
     out = {}
     for a in result.jobs:
+        soften_near_miss(a.gates, left)
         key = a.key.strip().upper()
         idx = int(key[1:]) - 1 if key[1:].isdigit() else -1
         place = far_location(jobs[idx]) if 0 <= idx < len(jobs) else None
@@ -261,7 +301,7 @@ def score_pending(limit: int = 40, on_progress=None) -> dict:
                 continue
             analysis = a.model_dump(include={"breakdown", "fits", "gaps", "gates", "keywords", "summary", "cv_reason", "student_reason"})
             analysis["base_score"] = a.score     # after the hard caps, before the user's learned penalties
-            score, analysis["adjustments"] = preferences.adjust(a.score, analysis["gates"], a.track, prefs)
+            score, analysis["adjustments"] = preferences.adjust(a.score, analysis["gates"], a.track, prefs, a.keywords)
             with db.connect() as c:
                 c.execute("""UPDATE jobs SET is_student = ?, score = ?, cv_version = ?, track = ?, analysis = ?,
                              scored_at = datetime('now') WHERE id = ?""",
