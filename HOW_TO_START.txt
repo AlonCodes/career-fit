@@ -5,6 +5,8 @@ Career Fit scans Israeli job sites every day for student positions, scores how w
 builds and maintains your CVs, and tailors them for the jobs you like. It runs on your own computer:
 your data stays with you.
 
+0. First time? Read BEFORE_YOU_START.md: install Python and get a free Gemini key (about 10 minutes).
+
 1. Unzip the folder. If Windows blocks it (Smart App Control / "Windows protected your PC"):
    right-click the zip > Properties > tick "Unblock" > OK, then unzip again.
 
