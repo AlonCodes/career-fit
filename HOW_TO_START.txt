@@ -7,8 +7,7 @@ your data stays with you.
 
 0. First time? Read BEFORE_YOU_START.md: install Python and get a free Gemini key (about 10 minutes).
 
-1. Unzip the folder. If Windows blocks it (Smart App Control / "Windows protected your PC"):
-   right-click the zip > Properties > tick "Unblock" > OK, then unzip again.
+1. Unzip the folder somewhere permanent, such as Documents\Career-Fit.
 
 2. Double-click start.bat. The first time it installs what the app needs (about a minute, it asks nothing).
    If Python is missing, it opens the download page: install Python, tick "Add python.exe to PATH",

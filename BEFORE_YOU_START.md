@@ -36,12 +36,10 @@ You can do this before starting the app, or when the app asks for it on its firs
 - Treat the key like a password: don't post it or send it to anyone. The app saves it only on your computer, in a file called `.env`.
 - Lost it? Create a new one on the same page.
 
-## 3. Download and unblock the app
+## 3. Download the app
 
 1. Download the project as a ZIP: on the GitHub page, click **Code → Download ZIP**, or use the zip you were sent.
-2. **Before you unzip it**, right-click the zip → **Properties** → tick **Unblock** at the bottom → **OK**.
-   Windows blocks scripts that come from the internet. Without this step, Smart App Control or "Windows protected your PC" stops `start.bat`.
-3. Unzip it somewhere permanent, such as `Documents\Career-Fit`. Your data is saved inside this folder, so don't delete it later.
+2. Unzip it somewhere permanent, such as `Documents\Career-Fit`. Your data is saved inside this folder, so don't delete it later.
 
 ## 4. Start it
 
@@ -56,7 +54,6 @@ The app then walks you through the rest: pasting your Gemini key, About you, you
 
 | Problem | Fix |
 |---|---|
-| "Smart App Control blocked a file" or "Windows protected your PC" | You skipped the Unblock step. Delete the folder, unblock the zip (step 3), unzip again. For "Windows protected your PC", **More info → Run anyway** also works. |
 | `start.bat` opens in an editor instead of running | Double-click `start.bat`, not `start.ps1`. |
 | "Python is not installed" | Install it with **"Add python.exe to PATH"** ticked (step 1), then run `start.bat` again. |
 | "Install failed" | Check your internet connection and run `start.bat` again. |
