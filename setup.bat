@@ -1,6 +1,6 @@
 @echo off
-rem One-time setup for Career Fit: installs what the app needs and asks for your Gemini key and CV folder.
-rem Safe to run again: it keeps what is already set up.
+rem One-time setup for Career Fit: installs what the app needs. It asks nothing: everything else happens in the app.
+rem start.bat runs it on its own the first time; safe to run again.
 title Career Fit setup
 cd /d "%~dp0"
 echo.
@@ -30,12 +30,7 @@ if not exist ".venv\Scripts\python.exe" (
 echo  Installing packages, this takes a minute...
 ".venv\Scripts\python.exe" -m pip install -q --disable-pip-version-check -r requirements.txt || (echo  Install failed: check your internet connection and run setup again. & pause & exit /b 1)
 
-rem 3. Your Gemini key and CV folder, saved in .env (it stays on this computer)
-".venv\Scripts\python.exe" -m app.setup_env || (pause & exit /b 1)
-
 :done
 echo.
-echo  Setup complete. Double-click start.bat to open the app.
-echo  First steps in the app: Settings - About you, then Profile - Import from my CVs, then Scan now.
+echo  Setup complete.
 echo.
-pause

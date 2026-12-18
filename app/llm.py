@@ -5,7 +5,7 @@ import threading
 
 from pydantic import BaseModel
 
-from .config import GEMINI_API_KEY, GEMINI_FALLBACK_MODEL, GEMINI_MODEL, LLM_PROVIDER
+from .config import GEMINI_FALLBACK_MODEL, GEMINI_MODEL, LLM_PROVIDER, api_key
 
 # Free tiers allow only a few requests per minute: keep a gap between calls
 MIN_INTERVAL_SECONDS = 4.5
@@ -38,22 +38,23 @@ def generate(prompt: str, schema: type[BaseModel], system: str = "") -> BaseMode
     """Ask the model for JSON matching `schema` and return it parsed."""
     if LLM_PROVIDER != "gemini":
         raise LLMError(f"LLM_PROVIDER={LLM_PROVIDER} is not supported yet")
-    if not GEMINI_API_KEY:
-        raise LLMError("GEMINI_API_KEY is empty in .env")
+    if not api_key():
+        raise LLMError("No Gemini API key yet: add one in the app")
 
     from google import genai
     from google.genai import errors, types
 
-    client = genai.Client(api_key=GEMINI_API_KEY, http_options=types.HttpOptions(timeout=120_000))
+    client = genai.Client(api_key=api_key(), http_options=types.HttpOptions(timeout=120_000))
     config = types.GenerateContentConfig(
         system_instruction=system or None,
         response_mime_type="application/json",
         response_schema=schema,
         temperature=0.2,
     )
+    busy_fallback = False      # the main model stayed overloaded: use the lighter one for this request
     for attempt in range(4):
         _throttle()
-        model = current_model()
+        model = GEMINI_FALLBACK_MODEL if busy_fallback else current_model()
         try:
             resp = client.models.generate_content(model=model, contents=prompt, config=config)
         except errors.APIError as e:
@@ -62,6 +63,9 @@ def generate(prompt: str, schema: type[BaseModel], system: str = "") -> BaseMode
             if daily_quota_gone and model != GEMINI_FALLBACK_MODEL and GEMINI_FALLBACK_MODEL:
                 # The main model's free daily quota is small: carry on with the lighter model until tomorrow
                 _exhausted[model] = date.today()
+                continue
+            if getattr(e, "code", None) in (500, 503, 504) and attempt >= 1 and GEMINI_FALLBACK_MODEL and model != GEMINI_FALLBACK_MODEL:
+                busy_fallback = True       # overloaded twice in a row: the lighter model is usually free
                 continue
             if getattr(e, "code", None) in (429, 500, 503, 504) and attempt < 3 and not daily_quota_gone:
                 time.sleep(15 * (attempt + 1))
@@ -76,3 +80,19 @@ def generate(prompt: str, schema: type[BaseModel], system: str = "") -> BaseMode
                 continue
             raise LLMError(f"Gemini returned unreadable JSON: {(resp.text or '')[:200]}") from e
     raise LLMError("Gemini did not answer after 4 tries")
+
+
+def check_key(key: str) -> str | None:
+    """None if the key works, else a short reason. Looks the model up, which costs no generation quota."""
+    from google import genai
+    from google.genai import errors, types
+    try:
+        client = genai.Client(api_key=key, http_options=types.HttpOptions(timeout=20_000))   # keep a reference: it closes when collected
+        client.models.get(model=GEMINI_MODEL)
+        return None
+    except errors.APIError as e:
+        if getattr(e, "code", None) in (400, 401, 403):
+            return "Google didn't accept this key. Copy it again from AI Studio, the whole line."
+        return None          # Gemini busy or similar: the key itself may be fine
+    except Exception as e:
+        return f"Couldn't reach Google to check the key: {type(e).__name__}"

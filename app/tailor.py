@@ -3,7 +3,6 @@
 Hard rule: edits only reword or surface facts that the CV or the approved profile already contain. Anything new the
 user mentions in the chat goes to Profile review first, never straight onto the CV.
 """
-import hashlib
 import json
 import re
 from typing import Literal
@@ -16,60 +15,6 @@ from .profile import norm
 EDITABLE = {"role", "bullet", "para"}
 
 
-# ---------- CV layout: the PDF text split into blocks the UI can show and edit ----------
-MONTH = r"(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?"
-DATES = re.compile(rf"({MONTH}\s+)?(19|20)\d\d\s*[–-]\s*(({MONTH}\s+)?(19|20)\d\d|Present|Expected\s+(19|20)\d\d)\s*$|\b(19|20)\d\d\s*$", re.I)
-HEADING = re.compile(r"^[A-Z][A-Z &/,-]{2,}$")
-PARA_SECTIONS = ("SKILLS", "LANGUAGES", "SUMMARY", "PROFILE")
-
-
-def split_cv(text: str) -> list[dict]:
-    """Split PDF text into blocks: name, contact, headings, role lines, bullets, paragraphs.
-    Done in code, not by the model, so the wording can never change. Lines wrapped at the page edge are joined:
-    a line that starts lowercase (or with a number mid-sentence), or follows one ending in "&", "," or "(", continues it."""
-    lines = [l.strip() for l in norm(text).splitlines() if l.strip()]
-    joined: list[str] = []
-    for line in lines:
-        wrapped = (line[0].islower() or joined and joined[-1].endswith(("&", ",", "(", "-", "/"))
-                   or (line[0].isdigit() and joined and not joined[-1].endswith((".", ":")) and not DATES.search(joined[-1])))
-        if joined and not HEADING.match(line) and wrapped:
-            joined[-1] += " " + line
-        else:
-            joined.append(line)
-    blocks, section, prev = [], "", ""
-    for i, line in enumerate(joined):
-        if i == 0:
-            kind = "name"
-        elif i == 1 and ("@" in line or "linkedin" in line.lower() or "•" in line):
-            kind = "contact"
-        elif HEADING.match(line):
-            kind, section = "heading", line
-        elif DATES.search(line) or (prev == "role" and ("•" in line or " – " in line) and len(line) < 140):
-            kind = "role"
-        elif not section or any(w in section for w in PARA_SECTIONS) or line.lower().startswith(("relevant coursework", "languages:")):
-            kind = "para"
-        else:
-            kind = "bullet"
-        blocks.append({"id": f"b{len(blocks) + 1}", "type": kind, "text": line})
-        prev = kind
-    return blocks
-
-
-def layout(letter: str) -> list[dict]:
-    """Blocks for one CV version, cached until the CV text changes."""
-    text = norm(cvs.all_versions()[letter]["text"])
-    digest = hashlib.sha1(text.encode()).hexdigest()
-    with db.connect() as c:
-        row = c.execute("SELECT blocks, digest FROM cv_layouts WHERE letter = ?", (letter,)).fetchone()
-    if row and row["digest"] == digest:
-        return json.loads(row["blocks"])
-    blocks = split_cv(text)
-    with db.connect() as c:
-        c.execute("INSERT INTO cv_layouts (letter, blocks, digest) VALUES (?, ?, ?) ON CONFLICT(letter) DO UPDATE "
-                  "SET blocks = excluded.blocks, digest = excluded.digest", (letter, json.dumps(blocks, ensure_ascii=False), digest))
-    return blocks
-
-
 # ---------- Chat ----------
 class Keyword(BaseModel):
     term: str = Field(description="A skill or term from the posting, in English, 1-3 words")
@@ -80,7 +25,10 @@ class Keyword(BaseModel):
 
 class Edit(BaseModel):
     block_id: str
-    new_text: str = Field(description="The full new text of that block")
+    action: Literal["replace", "insert_after", "remove"] = Field(
+        description="replace = new text for that block; insert_after = a new line right after that block; remove = delete that block")
+    line_type: Literal["role", "bullet", "para"] = Field(description="For insert_after: the new line's type. Otherwise the block's own type")
+    new_text: str = Field(description="replace: the full new text of the block. insert_after: the new line. remove: empty")
     keywords: list[str] = Field(description="Posting keywords this edit adds")
     evidence: str = Field(description="An exact quote (5-25 words) copied from a CV version or an approved profile fact that makes "
                                       "the new text true. Never from the posting.")
@@ -109,21 +57,35 @@ Rules, in order of importance:
 2. If the user tells you about experience that is not in the profile, put it in new_facts (it goes to their review)
    and do NOT add it to the CV in this reply.
 3. Edit only blocks of type role, bullet or para, and keep the CV about the same length: it must stay one page.
-   Prefer short additions to an existing line over new lines. Keep the CV's tone: concise, past tense, no buzzwords.
+   Prefer short additions to an existing line over new lines; when you add a line (insert_after), suggest removing or
+   shortening a weaker one. A new project or role is a role line followed by 1-3 bullets: several insert_after edits on
+   the same block, listed in reading order. A new line goes after the last line of the section it belongs to.
+   Keep the CV's tone: concise, past tense, no buzzwords.
 4. Use the posting's exact words for a skill when the evidence supports it (e.g. "stakeholder management").
 Answer in English. On the first turn (no user message), list which keywords are covered and propose nothing yet."""
 
+BASE_SYSTEM = SYSTEM.replace("tailor one version of their CV to one job posting", "improve one of their general (base) CVs")\
+    .replace("never from the posting. If the posting asks for something with\n   no evidence, say so plainly and suggest nothing.",
+             "never from anything else.")\
+    + """
+There is no job posting here: the CV targets the focus given. Keywords are the 6-10 terms most important for that focus."""
 
-def _context(job: dict, letter: str, blocks: list[dict]) -> str:
+
+def _context(job: dict | None, letter: str, blocks: list[dict]) -> str:
     with db.connect() as c:
         facts = c.execute("SELECT kind, text, detail FROM profile_facts WHERE status = 'approved'").fetchall()
     others = "\n\n".join(f"--- CV version {k} ---\n{v['text']}" for k, v in cvs.all_versions().items() if k != letter)
     cv = "\n".join(f"[{b['id']}|{b['type']}] {b['text']}" for b in blocks)
-    analysis = json.loads(job["analysis"]) if job.get("analysis") else {}
-    return f"""JOB: {job['title']} at {job['company'] or '?'}
+    if job:
+        analysis = json.loads(job["analysis"]) if job.get("analysis") else {}
+        target = f"""JOB: {job['title']} at {job['company'] or '?'}
 Key terms found earlier: {', '.join(analysis.get('keywords', []))}
 POSTING:
-{(job['description'] or '')[:4000]}
+{(job['description'] or '')[:4000]}"""
+    else:
+        v = cvs.all_versions()[letter]
+        target = f"BASE CV \"{v['name']}\". ITS FOCUS: {v['focus'] or v['name']}"
+    return f"""{target}
 
 CV VERSION {letter}, AS IT IS NOW (block id | type):
 {cv}
@@ -221,30 +183,65 @@ def first_turn(job: dict, letter: str, blocks: list[dict]) -> dict:
     return {"reply": reply, "keywords": keywords, "edits": [], "facts_sent": 0, "blocks": blocks}
 
 
-def chat(job_id: int, letter: str, blocks: list[dict] | None, history: list[dict], message: str) -> dict:
-    with db.connect() as c:
-        job = c.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
-    if not job:
-        raise ValueError("No such job")
-    blocks = blocks or layout(letter)
-    if not message.strip() and not history:
-        return first_turn(dict(job), letter, blocks)
-    talk = "\n".join(f"{m['who'].upper()}: {m['text']}" for m in history[-12:])
-    prompt = _context(dict(job), letter, blocks) + f"\n\nCHAT SO FAR:\n{talk or '(none)'}\n\nUSER: {message or '(first turn: no message)'}"
-    r = llm.generate(prompt, Reply, system=SYSTEM)
+def base_first_turn(letter: str, blocks: list[dict]) -> dict:
+    """Opening a base CV: say what's new in the profile for it. No model call."""
+    from .cvbuilder import new_facts
+    fresh = new_facts(letter)
+    if fresh:
+        names = ", ".join(f["text"] for f in fresh[:6]) + (f" and {len(fresh) - 6} more" if len(fresh) > 6 else "")
+        reply = (f"Your profile has {len(fresh)} item{'s' if len(fresh) > 1 else ''} this CV doesn't show yet: {names}. "
+                 "Click \"Update with new facts\" and I'll suggest where they fit, or tell me what to change.")
+    else:
+        reply = "This CV is up to date with your profile. Tell me what to change: for example, sharpen the summary for its focus."
+    return {"reply": reply, "keywords": [], "edits": [], "facts_sent": 0, "blocks": blocks, "new_facts": len(fresh)}
 
+
+def _already_known(text: str, known_text: str) -> bool:
+    words = [w for w in WORD.findall(norm(text).lower()) if len(w) > 2]
+    return bool(words) and sum(w in known_text for w in words) / len(words) >= 0.8
+
+
+def check_edits(raw: list, blocks: list[dict]) -> tuple[list[dict], int]:
+    """Keep the edits that are well formed and backed. Returns (edits, how many were dropped as unbacked)."""
     by_id = {b["id"]: b for b in blocks}
     known, known_text = _known_words(), _known_text()
     edits, dropped = [], 0
-    for e in r.edits:
-        if not (e.block_id in by_id and by_id[e.block_id]["type"] in EDITABLE and e.new_text.strip() and e.new_text != by_id[e.block_id]["text"]):
+    for e in raw:
+        b = by_id.get(e.block_id)
+        if not b:
+            continue
+        if e.action == "remove":
+            if b["type"] in EDITABLE:
+                edits.append(e.model_dump())
+            continue
+        if not e.new_text.strip() or (e.action == "replace" and (b["type"] not in EDITABLE or e.new_text == b["text"])):
             continue
         # Never shown: "evidence" that isn't in the CVs or profile (often a quote from the posting),
         # or a title / degree the candidate doesn't have
-        if not backed(e.evidence, known) or claims_new_title(e.new_text, by_id[e.block_id]["text"], known_text):
+        old = b["text"] if e.action == "replace" else ""
+        if not backed(e.evidence, known) or claims_new_title(e.new_text, old, known_text):
             dropped += 1
             continue
         edits.append(e.model_dump())
+    return edits, dropped
+
+
+def chat(job_id: int | None, letter: str, blocks: list[dict] | None, history: list[dict], message: str) -> dict:
+    """One chat turn. With a job: tailoring for it. Without (job_id None): improving the base CV itself."""
+    job = None
+    if job_id is not None:
+        with db.connect() as c:
+            job = c.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
+        if not job:
+            raise ValueError("No such job")
+        job = dict(job)
+    blocks = blocks or cvs.blocks(letter)
+    if not message.strip() and not history:
+        return first_turn(job, letter, blocks) if job else base_first_turn(letter, blocks)
+    talk = "\n".join(f"{m['who'].upper()}: {m['text']}" for m in history[-12:])
+    prompt = _context(job, letter, blocks) + f"\n\nCHAT SO FAR:\n{talk or '(none)'}\n\nUSER: {message or '(first turn: no message)'}"
+    r = llm.generate(prompt, Reply, system=SYSTEM if job else BASE_SYSTEM)
+    edits, dropped = check_edits(r.edits, blocks)
     reply = r.reply
     if dropped and not edits and r.edits:
         # The model's reply describes edits the user will never see: replace it rather than contradict it
@@ -255,9 +252,13 @@ def chat(job_id: int, letter: str, blocks: list[dict] | None, history: list[dict
         reply += (f"\n\n(I held back {dropped} suggestion{'s' if dropped > 1 else ''} because I couldn't back "
                   f"{'them' if dropped > 1 else 'it'} with a quote from your CVs or profile.)")
     sent = 0
-    if r.new_facts:
+    # Only what the user actually told us that the profile doesn't have yet: the model sometimes lists items it already
+    # knows (e.g. the ones it chose to skip), and those would only clutter the review list
+    known_text = _known_text()
+    fresh = [f for f in r.new_facts if not _already_known(f.text, known_text)]
+    if fresh:
         with db.connect() as c:
-            for f in r.new_facts:
+            for f in fresh:
                 c.execute("INSERT INTO profile_facts (kind, text, detail, sources, evidence, status) VALUES (?, ?, '', ?, ?, 'pending')",
                           (f.kind, f.text, json.dumps(["Tailor chat"]), f.evidence))
                 sent += 1

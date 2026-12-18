@@ -1,22 +1,21 @@
 """HTTP API for the Career Fit UI. Run: .venv/Scripts/python -m uvicorn app.main:app --port 8000"""
 import json
 from contextlib import asynccontextmanager
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.responses import PlainTextResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from . import cvs, db, llm, preferences, profile, scan, scheduler, scoring, tailor
+from . import config, cvbuilder, cvs, db, llm, preferences, profile, scan, scheduler, scoring, tailor
 from .config import ROOT
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     db.init()
-    if not cvs.all_versions():
-        cvs.load_from_folder()
+    cvs.migrate()          # first run after an update: CVs from the old PDF folder become base CVs in the app
     scheduler.start()
     yield
 
@@ -169,6 +168,10 @@ class SettingsIn(BaseModel):
     campus: str | None = None
     field: str | None = None
     far_places: str | None = None
+    full_name: str | None = None
+    email: str | None = None
+    phone: str | None = None
+    linkedin: str | None = None
 
 
 @app.put("/api/settings")
@@ -197,17 +200,6 @@ def delete_keyword(kw_id: int):
     return db.get_keywords()
 
 
-# ---------- CVs ----------
-@app.get("/api/cvs")
-def get_cvs():
-    return cvs.all_versions()
-
-
-@app.post("/api/cvs/reload")
-def reload_cvs():
-    return {"loaded": cvs.load_from_folder()}
-
-
 def _llm_call(fn, *args, **kw):
     """Run a model call and turn its failures into a readable 503 for the UI."""
     try:
@@ -221,14 +213,6 @@ def _llm_call(fn, *args, **kw):
         elif any(s in msg for s in ("503", "504", "UNAVAILABLE", "DEADLINE")):
             msg = "Gemini is overloaded right now. Try again in a minute."
         raise HTTPException(503, msg)
-
-
-@app.get("/api/cvs/{letter}/pdf")
-def cv_pdf(letter: str):
-    path = cvs.pdf_path(letter.upper())
-    if not path:
-        raise HTTPException(404, "No PDF for that CV version in CV_DIR")
-    return FileResponse(path, media_type="application/pdf")
 
 
 @app.post("/api/keywords/suggest")
@@ -324,9 +308,12 @@ def export_profile():
 
 
 # ---------- Tailor ----------
+CvLetter = Annotated[str, Field(pattern="^[A-E]$")]
+
+
 class ChatIn(BaseModel):
-    job_id: int
-    cv: Literal["A", "B", "C"]
+    job_id: int | None = None          # None: working on the base CV itself
+    cv: CvLetter
     blocks: list[dict] | None = None
     history: list[dict] = []
     message: str = ""
@@ -340,9 +327,123 @@ def tailor_chat(body: ChatIn):
         raise HTTPException(404, str(e))
 
 
+# ---------- First run ----------
+@app.get("/api/setup")
+def setup_state():
+    with db.connect() as c:
+        facts = c.execute("SELECT COUNT(*) FROM profile_facts WHERE status = 'approved'").fetchone()[0]
+    s = db.get_settings()
+    return {"has_key": bool(config.api_key()), "cvs": len(cvs.all_versions()), "facts": facts,
+            "about": bool(s.get("field") and s.get("full_name"))}
+
+
+class KeyIn(BaseModel):
+    key: str
+
+
+@app.post("/api/setup/key")
+def setup_key(body: KeyIn):
+    key = body.key.strip().strip('"')
+    if len(key) < 20 or " " in key:
+        raise HTTPException(422, "That doesn't look like a Gemini key. Copy the whole key from AI Studio.")
+    problem = llm.check_key(key)
+    if problem:
+        raise HTTPException(422, problem)
+    config.save_api_key(key)
+    return {"ok": True}
+
+
+# ---------- Base CVs ----------
+@app.get("/api/cvs")
+def get_cvs():
+    out = cvs.all_versions()
+    for letter, v in out.items():
+        v["new_facts"] = [f["text"] for f in cvbuilder.new_facts(letter)]
+    return out
+
+
+@app.get("/api/cvs/{letter}")
+def get_cv(letter: CvLetter):
+    try:
+        return {**cvs.all_versions()[letter], "blocks": cvs.blocks(letter)}
+    except (KeyError, ValueError):
+        raise HTTPException(404, "No such CV")
+
+
+class CvIn(BaseModel):
+    blocks: list[dict] | None = None
+    name: str | None = None
+    focus: str | None = None
+    mark_seen: bool = False        # the user went through the new profile facts for this CV
+
+
+@app.put("/api/cvs/{letter}")
+def put_cv(letter: CvLetter, body: CvIn):
+    try:
+        cvs.save(letter, body.blocks, body.name, body.focus, body.mark_seen)
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+    return get_cvs()
+
+
+@app.delete("/api/cvs/{letter}")
+def delete_cv(letter: CvLetter):
+    cvs.delete(letter)
+    return get_cvs()
+
+
+class CvFileIn(BaseModel):
+    name: str = ""
+    filename: str
+    data: str            # base64
+
+
+@app.post("/api/cvs/import")
+def import_cv(body: CvFileIn):
+    """A CV the user already has: kept as a base CV, and mined for profile facts."""
+    data = profile.decode_upload(body.data)
+    try:
+        letter = cvs.import_file(body.name, body.filename, data)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    added, note = 0, ""
+    try:
+        added = profile.extract(profile.file_text(body.filename, data), "CV", status="approved")
+    except llm.LLMError:
+        note = "The CV is in. Reading it into your profile failed (Gemini busy): use Profile > Re-read my CVs later."
+    return {"letter": letter, "facts_added": added, "note": note, "cvs": get_cvs()}
+
+
+@app.post("/api/cvs/suggest")
+def suggest_cv_types():
+    try:
+        return {"types": _llm_call(cvbuilder.suggest_types)}
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+
+
+class NewCvIn(BaseModel):
+    name: str
+    focus: str = ""
+
+
+@app.post("/api/cvs/create")
+def create_cv(body: NewCvIn):
+    try:
+        out = _llm_call(cvbuilder.create, body.name, body.focus)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    return {**out, "cvs": get_cvs()}
+
+
+@app.get("/api/cvs/{letter}/update-request")
+def cv_update_request(letter: CvLetter):
+    return {"message": cvbuilder.update_request(letter)}
+
+
 class DraftIn(BaseModel):
     job_id: int
-    cv: Literal["A", "B", "C"]
+    cv: CvLetter
     blocks: list[dict]
 
 

@@ -45,12 +45,13 @@ Hand labels were dropped in favour of learning from real use: every "Not relevan
 
 ## Run it
 
-On Windows, double-click `setup.bat` once: it installs the packages and asks for a free Gemini key and your CV folder.
-Then double-click `start.bat`, which opens http://127.0.0.1:8000. `HOW_TO_START.txt` walks through the first run.
-Nothing personal is built in: your major, home, campus and too-far places are set in Settings > About you, and the
-CVs (up to three versions, any file names) are read from your own folder.
+On Windows, double-click `start.bat`. The first time, it installs the packages (asks nothing) and opens the app,
+which asks for a free Gemini key and walks through the rest: About you, Profile, CVs, first scan.
+`HOW_TO_START.txt` has the same steps in plain words.
 
-The API docs are at http://127.0.0.1:8000/docs. The design reference for the UI is in `mockups/`.
+Nothing personal is built in. CVs live in the app as editable blocks: it suggests which CV directions fit the
+profile, writes each one only from approved profile facts (every line must quote its evidence), and when the profile
+gains something new, offers to add it to the base CVs once. Existing CVs can be uploaded as PDF or Word instead.
 
 ## Status
 

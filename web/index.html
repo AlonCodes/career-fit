@@ -360,6 +360,39 @@
   .modal .foot .hint { margin-right: auto; font-size: 12px; color: var(--ash); }
   .about input, .about textarea { width: min(280px, 40vw); box-sizing: border-box; background: var(--surface-elevated); border: 1px solid var(--hairline); border-radius: var(--r-md); color: var(--ink); padding: 7px 10px; font: inherit; font-size: 13px; outline: none; resize: vertical; }
   .about input:focus, .about textarea:focus { border-color: var(--hover-border); }
+  /* CVs screen */
+  .cvs { height: 100%; overflow: auto; }
+  .cvs-inner { max-width: 760px; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+  .cvcard { display: flex; flex-direction: column; gap: 10px; }
+  .cvcard .head { display: flex; align-items: center; gap: 10px; }
+  .cvcard .letter { width: 30px; height: 30px; border-radius: var(--r-sm); background: var(--surface-elevated); border: 1px solid var(--hairline); display: grid; place-items: center; font-weight: 600; color: var(--ink); flex: none; }
+  .cvcard input { flex: 1; background: transparent; border: 1px solid transparent; border-radius: var(--r-sm); color: var(--ink); font: inherit; padding: 4px 6px; outline: none; min-width: 0; }
+  .cvcard input:hover, .cvcard input:focus { border-color: var(--hairline); background: var(--surface-elevated); }
+  .cvcard input.nm { font-size: 15px; font-weight: 600; }
+  .cvcard input.fc { font-size: 13px; color: var(--body); }
+  .cvcard .news { font-size: 13px; color: var(--yellow); }
+  .cvcard .meta2 { font-size: 12px; color: var(--ash); margin-left: auto; white-space: nowrap; }
+  .row-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+  .suggest { border: 1px solid var(--hairline); border-radius: var(--r-md); padding: 12px 14px; margin-bottom: 10px; display: flex; gap: 12px; align-items: flex-start; }
+  .suggest .t { color: var(--ink); font-weight: 600; } .suggest .d { font-size: 13px; color: var(--body); margin-top: 2px; }
+  .suggest .w { font-size: 12px; color: var(--mute); margin-top: 4px; } .suggest .btn { margin-left: auto; flex: none; }
+  .own { display: flex; gap: 8px; margin-top: 10px; }
+  .own input, .modal #ob-key { flex: 1; background: var(--surface-elevated); border: 1px solid var(--hairline); border-radius: var(--r-md); color: var(--ink); padding: 8px 10px; font: inherit; font-size: 13px; outline: none; }
+  .modal #ob-key { width: 100%; box-sizing: border-box; }
+  .ob-steps { margin: 0 0 14px; padding-left: 20px; color: var(--body); font-size: 13px; line-height: 1.8; }
+  .ob-steps a { color: var(--ink); }
+  .about .end.stack { display: flex; flex-direction: column; gap: 6px; }
+  /* First-run checklist on the Jobs screen */
+  .start { padding: 24px; max-width: 560px; }
+  .start h3 { margin: 0 0 4px; color: var(--ink); font-size: 16px; }
+  .start .sub { color: var(--mute); font-size: 13px; margin: 0 0 14px; }
+  .step { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--hairline); }
+  .step .n { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--hairline-strong); display: grid; place-items: center; font-size: 12px; color: var(--mute); flex: none; }
+  .step.done .n { background: var(--green); border-color: var(--green); color: #000; }
+  .step .t { color: var(--ink); font-size: 14px; } .step .d { color: var(--mute); font-size: 12px; }
+  .step .btn { margin-left: auto; flex: none; }
+  .paper .rm { text-decoration: line-through; color: #b33; }
+  .paper .newline { background: #dff5e3; }
 </style>
 </head>
 <body>
@@ -374,6 +407,10 @@
     <button class="nav-item click" data-screen="profile">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
       Profile <span class="nav-count urgent" id="nav-profile"></span>
+    </button>
+    <button class="nav-item click" data-screen="cvs">
+      <svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>
+      CVs <span class="nav-count urgent" id="nav-cvs"></span>
     </button>
     <button class="nav-item click" data-screen="tailor">
       <svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="m9 15 2 2 4-4"/></svg>
@@ -463,6 +500,33 @@
     </section>
 
     <!-- ================= TAILOR ================= -->
+    <section class="screen" id="screen-cvs">
+      <div class="cvs">
+        <div class="cvs-inner">
+          <p class="section-sub">Your base CVs: general versions, each aimed at one family of jobs. Every job gets the best one recommended, and Tailor adapts it to the posting. When your profile gains something important, the app suggests adding it here once, so every tailored CV starts with it.</p>
+          <div id="cv-list"></div>
+          <div class="card">
+            <h3>Which CVs should you have?</h3>
+            <p class="note" style="margin-top:0">The app reads your profile and suggests CV directions that together cover the jobs you can realistically get.</p>
+            <div id="cv-types"></div>
+            <div class="row-btns"><button class="btn btn-primary click" id="cv-suggest">Suggest CVs for my profile</button>
+              <button class="btn btn-tertiary click" id="cv-own">Create one myself</button></div>
+            <div class="own" id="cv-own-form" hidden>
+              <input id="cv-own-name" placeholder="Name, e.g. Supply Chain">
+              <input id="cv-own-focus" placeholder="Roles it targets, e.g. supply chain student, planning student">
+              <button class="btn btn-primary click" id="cv-own-go">Create</button>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Already have a CV?</h3>
+            <p class="note" style="margin-top:0">Upload it as PDF or Word. It's kept word for word as a base CV, and what it shows is added to your profile.</p>
+            <div class="row-btns"><button class="btn btn-tertiary click" id="cv-upload">Upload a CV</button></div>
+            <input type="file" id="cv-file" accept=".pdf,.docx" hidden>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section class="screen" id="screen-tailor">
       <div class="tailor">
         <div class="tailor-main"><div class="tailor-inner">
@@ -510,6 +574,8 @@
         <div class="settings-inner">
           <div class="card about">
             <h3>About you</h3>
+            <div class="setting"><div><div class="t">Full name</div><div class="d">The header of CVs the app creates</div></div><div class="end"><input id="s-name" placeholder="e.g. Dana Levi"></div></div>
+            <div class="setting"><div><div class="t">Contact details</div><div class="d">Email, phone and LinkedIn for the CV header. Any can stay empty.</div></div><div class="end stack"><input id="s-email" placeholder="Email"><input id="s-phone" placeholder="Phone"><input id="s-linkedin" placeholder="linkedin.com/in/…"></div></div>
             <div class="setting"><div><div class="t">Your major</div><div class="d">Jobs aimed at other majors are marked as a mismatch</div></div><div class="end"><input id="s-field" placeholder="e.g. Industrial Engineering &amp; Management"></div></div>
             <div class="setting"><div><div class="t">Where you live</div><div class="d">Used to judge the commute</div></div><div class="end"><input id="s-home" placeholder="e.g. Tel Aviv"></div></div>
             <div class="setting"><div><div class="t">Where you study</div><div class="d">Student jobs have to fit around campus days</div></div><div class="end"><input id="s-campus" placeholder="e.g. Be'er Sheva (Ben-Gurion University)"></div></div>
@@ -556,6 +622,19 @@
       </div>
     </section>
   </main>
+</div>
+<div class="modal-back" id="onboard" hidden>
+  <div class="modal" role="dialog" aria-labelledby="ob-title">
+    <h3 id="ob-title">Welcome to Career Fit</h3>
+    <p class="sub">The app uses Google's Gemini AI to read job postings and write CVs. It's free: you need your own key, which takes about a minute.</p>
+    <ol class="ob-steps">
+      <li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> and sign in with any Google account.</li>
+      <li>Click <b>Create API key</b>, then copy the key.</li>
+      <li>Paste it here. It's saved only on this computer.</li>
+    </ol>
+    <input id="ob-key" placeholder="Paste your Gemini API key" autocomplete="off" spellcheck="false">
+    <div class="foot"><span class="hint" id="ob-msg"></span><button class="btn btn-primary click" id="ob-go">Save and start</button></div>
+  </div>
 </div>
 <div class="modal-back" id="add-modal" hidden>
   <div class="modal" role="dialog" aria-labelledby="add-title">

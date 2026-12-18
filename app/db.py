@@ -48,16 +48,19 @@ CREATE TABLE IF NOT EXISTS profile_facts (
     status   TEXT NOT NULL DEFAULT 'approved'   -- pending | approved
 );
 
-CREATE TABLE IF NOT EXISTS cv_versions (
-    letter  TEXT PRIMARY KEY,         -- A | B | C
-    name    TEXT NOT NULL,
-    text    TEXT NOT NULL
+CREATE TABLE IF NOT EXISTS base_cvs (          -- the user's general CVs, as editable blocks (cvs.py)
+    letter      TEXT PRIMARY KEY,               -- A..E
+    name        TEXT NOT NULL,                  -- e.g. "Data Analyst"
+    focus       TEXT,                           -- the roles it targets
+    blocks      TEXT NOT NULL,                  -- JSON list of {id, type, text}
+    facts_seen  INTEGER NOT NULL DEFAULT 0,     -- profile facts up to this id were considered for it
+    updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
-CREATE TABLE IF NOT EXISTS cv_layouts (       -- a CV version split into editable blocks (tailor.py)
+CREATE TABLE IF NOT EXISTS cv_versions (      -- older versions of the app: CV text read from PDFs, migrated once
     letter  TEXT PRIMARY KEY,
-    blocks  TEXT NOT NULL,
-    digest  TEXT NOT NULL              -- hash of the CV text the blocks came from
+    name    TEXT NOT NULL,
+    text    TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS cv_drafts (
@@ -103,6 +106,11 @@ DEFAULT_SETTINGS = {
     "campus": "",         # where they study, e.g. "Be'er Sheva (Ben-Gurion University)"
     "field": "",          # their major, e.g. "Industrial Engineering & Management"
     "far_places": "",     # comma-separated places too far for on-site work, in English and/or Hebrew
+    # The header of CVs the app creates
+    "full_name": "",
+    "email": "",
+    "phone": "",
+    "linkedin": "",
 }
 
 DEFAULT_KEYWORDS = {

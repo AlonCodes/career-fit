@@ -2,31 +2,33 @@ CAREER FIT: getting started (Windows)
 =====================================
 
 Career Fit scans Israeli job sites every day for student positions, scores how well each one fits you,
-and helps you tailor your CV for the ones you like. It runs on your own computer: your CVs and data stay with you.
+builds and maintains your CVs, and tailors them for the jobs you like. It runs on your own computer:
+your data stays with you.
 
-1. Put your CV PDFs in one folder. Up to three versions (for example one aimed at data jobs, one at operations).
+1. Unzip the folder. If Windows blocks it (Smart App Control / "Windows protected your PC"):
+   right-click the zip > Properties > tick "Unblock" > OK, then unzip again.
 
-2. Double-click setup.bat. It will:
-   - check for Python (if it's missing, it opens the download page: install it, tick "Add python.exe to PATH", run setup again)
-   - install what the app needs (about a minute)
-   - ask for a free Google Gemini key (the page opens for you: sign in, click "Create API key", copy, paste)
-   - ask for the path of your CV folder
+2. Double-click start.bat. The first time it installs what the app needs (about a minute, it asks nothing).
+   If Python is missing, it opens the download page: install Python, tick "Add python.exe to PATH",
+   then double-click start.bat again.
+   The app opens in your browser. Keep the black window open while you use it (minimized is fine).
 
-3. Double-click start.bat. The app opens in your browser. Keep the black window open while you use it
-   (minimized is fine): closing it stops the app and the daily scan.
-
-4. In the app, once:
-   - Settings > About you: your major, where you live and study, and places too far to commute to. Click Save.
-   - Settings > Tracks & keywords: the search words. Change them to fit what you're looking for.
-   - Profile > Import from my CVs.
-   - Jobs > Scan now. The first scan and scoring take a few minutes.
+3. Everything else happens in the app, which walks you through it:
+   - Paste a free Google Gemini key (the app shows how to get one; it takes a minute).
+   - Settings > About you: your name, major, where you live and study.
+   - Profile: write about your experience, projects and skills, or upload project files.
+   - CVs: the app suggests which CVs to have and writes them from your profile.
+     Already have a CV? Upload it there instead.
+   - Jobs > Scan now.
 
 Daily use
    - "Not relevant" asks why; "Mark as applied" when you apply. The app learns from both and re-ranks.
    - "+ Add job" (or A): paste a posting you found yourself (LinkedIn, SecretTLV...). It gets scored like the rest.
-   - "Tailor for this job": a chat that rewords your CV for the posting, only with facts from your CVs and profile.
+   - "Tailor for this job": a chat that adapts your CV to the posting, only with facts from your profile.
+   - New project or life update? Add it in Profile. The CVs screen then offers "Update with new facts",
+     so your base CVs include it and every tailored CV starts from there.
 
 Good to know
-   - The free Gemini key allows about 20 requests a day on the main model; after that the app switches to a lighter
-     model on its own. If Gemini is busy, try again in a few minutes.
+   - The free Gemini key allows about 20 requests a day on the main model; after that, or when it's busy,
+     the app switches to a lighter model on its own.
    - LinkedIn often blocks automated searches. Paste LinkedIn jobs in with "+ Add job" instead.

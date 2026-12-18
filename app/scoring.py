@@ -61,7 +61,7 @@ class JobAnalysis(BaseModel):
     track: Literal["data", "product", "ai", "ie", "other"]
     score: int = Field(ge=0, le=100, description="Honest overall fit INCLUDING the gates: a job the candidate cannot realistically get or hold scores low (below 20 if clearly irrelevant)")
     breakdown: Breakdown
-    cv_version: Literal["A", "B", "C"]
+    cv_version: str = Field(description="The letter of the best base CV, e.g. A")
     cv_reason: str = Field(description="One sentence")
     fits: list[Point] = Field(description="2-4 strongest matches, each backed by the CV")
     gaps: list[Point] = Field(description="0-3 requirements the CV does not show")
@@ -310,7 +310,7 @@ def score_pending(limit: int = 40, on_progress=None) -> dict:
             results = analyze_batch(batch, profile)
         except llm.LLMError as e:
             failed += len(batch)
-            if "GEMINI_API_KEY" in str(e) or "RESOURCE_EXHAUSTED" in str(e):
+            if "API key" in str(e) or "RESOURCE_EXHAUSTED" in str(e):
                 break
             continue
         for i, job in enumerate(batch, 1):
