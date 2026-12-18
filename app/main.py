@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import cvs, db, llm, preferences, profile, scan, scheduler, tailor
+from . import cvs, db, llm, preferences, profile, scan, scheduler, scoring, tailor
 from .config import ROOT
 
 
@@ -39,7 +39,7 @@ def list_jobs(track: str = "all", sort: Literal["fit", "new"] = "fit", q: str = 
     where = ["score IS NOT NULL", "score >= ?"]
     args: list = [s["min_score"] if min_score is None else min_score]
     if s["student_only"]:
-        where.append("is_student = 1")
+        where.append("(is_student = 1 OR source = 'manual')")     # a job you added yourself always shows
     if not include_hidden:
         where.append("status != 'hidden'")
     if track != "all":
@@ -56,6 +56,21 @@ def list_jobs(track: str = "all", sort: Literal["fit", "new"] = "fit", q: str = 
             "unscored": c.execute("SELECT COUNT(*) FROM jobs WHERE scored_at IS NULL").fetchone()[0],
         }
     return {"jobs": [_job_out(r) for r in rows], "counts": counts}
+
+
+class PasteIn(BaseModel):
+    text: str
+    url: str = ""
+
+
+@app.post("/api/jobs/paste")
+def paste_job(body: PasteIn):
+    """A posting copied from anywhere (LinkedIn, SecretTLV, a company site): stored, scored and ready to tailor."""
+    if len(body.text.strip()) < 80:
+        raise HTTPException(422, "Paste the whole posting: title, description and requirements")
+    job_id = _llm_call(scoring.add_pasted, body.text, body.url)
+    with db.connect() as c:
+        return _job_out(c.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone())
 
 
 class StatusIn(BaseModel):

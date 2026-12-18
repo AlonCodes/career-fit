@@ -347,6 +347,17 @@
   .scan-msg { font-size: 12px; color: var(--mute); max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .msg.error { border-color: var(--red); color: var(--red); }
   .paper .para + .para { margin-top: 4px; }
+  /* Add-job dialog */
+  .modal-back { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: grid; place-items: center; z-index: 60; }
+  .modal { width: min(640px, 92vw); background: var(--surface); border: 1px solid var(--hairline-strong); border-radius: var(--r-lg); padding: 20px; box-shadow: 0 24px 64px rgba(0,0,0,.6); }
+  .modal h3 { margin: 0 0 4px; color: var(--ink); font-size: 16px; font-weight: 600; }
+  .modal .sub { font-size: 13px; color: var(--mute); margin: 0 0 14px; }
+  .modal textarea, .modal input { width: 100%; box-sizing: border-box; background: var(--surface-elevated); border: 1px solid var(--hairline); border-radius: var(--r-md); color: var(--ink); padding: 10px 12px; font: inherit; font-size: 13px; outline: none; }
+  .modal textarea { height: 260px; resize: vertical; line-height: 1.5; }
+  .modal input { margin-top: 10px; }
+  .modal textarea:focus, .modal input:focus { border-color: var(--hover-border); }
+  .modal .foot { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 14px; }
+  .modal .foot .hint { margin-right: auto; font-size: 12px; color: var(--ash); }
 </style>
 </head>
 <body>
@@ -533,6 +544,17 @@
       </div>
     </section>
   </main>
+</div>
+<div class="modal-back" id="add-modal" hidden>
+  <div class="modal" role="dialog" aria-labelledby="add-title">
+    <h3 id="add-title">Add a job</h3>
+    <p class="sub">Found a posting the scan can't reach, on LinkedIn, SecretTLV or a company site? Copy the whole page text and paste it here. It gets scored like any other job, and you can tailor a CV for it.</p>
+    <textarea id="add-text" dir="auto" placeholder="Paste the posting: title, company, description, requirements…"></textarea>
+    <input id="add-url" placeholder="Link to the posting (optional)">
+    <div class="foot"><span class="hint">Takes about a minute: the app reads, then scores it</span>
+      <button class="btn btn-ghost click" id="add-cancel">Cancel</button>
+      <button class="btn btn-primary click" id="add-go">Add and score</button></div>
+  </div>
 </div>
 <div class="toast" id="toast"><span id="toast-text"></span><button class="btn btn-tertiary click" id="toast-undo" hidden>Undo</button></div>
 

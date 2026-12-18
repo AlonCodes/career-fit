@@ -49,7 +49,7 @@ Hand labels were dropped in favour of learning from real use: every "Not relevan
 python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
 copy .env.example .env     # then add your GEMINI_API_KEY and CV_DIR
-.\start.ps1                # starts the app and opens http://127.0.0.1:8000
+.\start.bat                # or double-click it: starts the app and opens http://127.0.0.1:8000
 ```
 
 The API docs are at http://127.0.0.1:8000/docs. The design reference for the UI is in `mockups/`.

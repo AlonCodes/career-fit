@@ -2,7 +2,7 @@
 'use strict';
 
 const TRACKS = { data: 'Data', product: 'Product & Project', ai: 'Technical AI', ie: 'Industrial Eng.', other: 'Other' };
-const SITES = { linkedin: ['in', 'LinkedIn', 'Entry-level and internship searches'], alljobs: ['AJ', 'AllJobs', 'Guest job search'], jobmaster: ['JM', 'JobMaster', 'Guest job search'] };
+const SITES = { manual: ['+', 'Added by you', ''], linkedin: ['in', 'LinkedIn', 'Entry-level and internship searches'], alljobs: ['AJ', 'AllJobs', 'Guest job search'], jobmaster: ['JM', 'JobMaster', 'Guest job search'] };
 const TRACK_CV = { data: 'C', ai: 'B', product: 'A', ie: 'A' };
 const KIND = { skill: 'Skill', strength: 'Strength', project: 'Project', experience: 'Experience' };
 
@@ -53,7 +53,8 @@ async function loadJobs() {
   st.jobs = d.jobs.map(prepJob); st.counts = d.counts;
   renderJobs();
 }
-const visibleJobs = () => st.jobs.filter(j => j.score >= st.minScore);
+// A job you added yourself always shows, whatever its score
+const visibleJobs = () => st.jobs.filter(j => j.source === 'manual' || j.score >= st.minScore);
 
 function renderJobs() {
   const base = visibleJobs();
@@ -117,7 +118,7 @@ function renderDetail() {
       ${adj.map(x => `<div class="adjust ${x.startsWith('+') ? 'up' : ''}">${esc(x)}</div>`).join('')}</div>
     </div>
     <div class="detail-actions">
-      <button class="btn btn-primary click" data-act="open">Open posting ↗</button>
+      <button class="btn btn-primary click" data-act="open" ${j.url ? '' : 'disabled title="No link was saved with this job"'}>Open posting ↗</button>
       <button class="btn btn-tertiary click ${applied ? 'done' : ''}" data-act="apply">${applied ? '✓ Applied' : 'Mark as applied'}</button>
       <div class="hidepick"><button class="btn btn-ghost click" data-act="hide">Not relevant ▾</button>
         <div class="reason-pop" id="reason-pop"><div class="pop-head">Why not relevant?</div>
@@ -158,7 +159,7 @@ $('#detail').addEventListener('click', async e => {
   const j = st.jobs.find(x => x.id === st.sel); if (!j) return;
   const act = b.dataset.act;
   try {
-    if (act === 'open') window.open(j.url, '_blank', 'noopener');
+    if (act === 'open' && j.url) window.open(j.url, '_blank', 'noopener');
     if (act === 'pdf') window.open(`/api/cvs/${j.cv_version || 'A'}/pdf`, '_blank', 'noopener');
     if (act === 'tailor') { go('tailor'); tStart(j.id); }
     if (act === 'apply') {
@@ -187,6 +188,31 @@ document.addEventListener('keydown', e => {
   if (e.target.matches('input, textarea, [contenteditable="true"]')) return;
   if (e.key === '/' && st.screen === 'jobs') { e.preventDefault(); $('#q').focus(); }
   if ((e.key === 'r' || e.key === 'R') && st.screen === 'jobs' && !e.ctrlKey && !e.metaKey) scanNow();
+  if ((e.key === 'a' || e.key === 'A') && st.screen === 'jobs' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); openAdd(); }
+});
+
+/* ===================== Add a job by pasting it ===================== */
+function openAdd() {
+  $('#add-modal').hidden = false; $('#add-text').focus();
+}
+function closeAdd() { if (!$('#add-go').disabled) $('#add-modal').hidden = true; }
+$('#add-cancel').addEventListener('click', closeAdd);
+$('#add-modal').addEventListener('click', e => { if (e.target.id === 'add-modal') closeAdd(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#add-modal').hidden) closeAdd(); });
+$('#add-go').addEventListener('click', async () => {
+  const text = $('#add-text').value.trim(), url = $('#add-url').value.trim();
+  if (text.length < 80) { toast('Paste the whole posting: title, description and requirements'); return $('#add-text').focus(); }
+  const b = $('#add-go'); b.disabled = true; b.innerHTML = spin('Reading and scoring…'); $('#add-cancel').disabled = true;
+  try {
+    const job = await api('/api/jobs/paste', { body: { text, url } });
+    $('#add-text').value = ''; $('#add-url').value = '';
+    b.disabled = false; $('#add-cancel').disabled = false; closeAdd();
+    st.track = 'all'; st.q = ''; $('#q').value = '';
+    await loadJobs(); st.sel = job.id; renderJobs();
+    document.querySelector(`.row[data-id="${job.id}"]`)?.scrollIntoView({ block: 'center' });
+    toast(`Added “${job.title}” · fit ${job.score}`);
+  } catch (err) { fail(err); }
+  finally { b.disabled = false; b.textContent = 'Add and score'; $('#add-cancel').disabled = false; }
 });
 
 /* ===================== Scanning ===================== */
@@ -542,7 +568,7 @@ function exportPdf() {
 
 /* ===================== Navigation ===================== */
 const ACTIONS = {
-  jobs: '<button class="btn btn-tertiary click" id="scan">Scan now <span class="kbd">R</span></button>',
+  jobs: '<button class="btn btn-tertiary click" id="add-job">+ Add job <span class="kbd">A</span></button><button class="btn btn-tertiary click" id="scan">Scan now <span class="kbd">R</span></button>',
   profile: '<button class="btn btn-tertiary click" id="export">Export as text</button>',
   settings: '<button class="btn btn-primary click" id="save" disabled>Save changes</button>',
   tailor: '<button class="btn btn-tertiary click" id="t-draft">Save as draft</button><button class="btn btn-primary click" id="t-pdf">Export PDF</button>',
@@ -563,6 +589,7 @@ document.querySelectorAll('.nav-item').forEach(b => b.addEventListener('click', 
 $('#actions').addEventListener('click', async e => {
   try {
     if (e.target.closest('#scan')) scanNow();
+    if (e.target.closest('#add-job')) openAdd();
     if (e.target.closest('#export')) window.open('/api/profile/export', '_blank', 'noopener');
     if (e.target.closest('#save')) await saveSettings();
     if (e.target.closest('#t-draft')) {

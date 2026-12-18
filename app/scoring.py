@@ -6,6 +6,7 @@ Scoring has two stages:
 2. The code applies caps: one unmet hard requirement keeps the job out of the "worth a look" range,
    however good the skill overlap is. (Calibrated against a 4-judge review of 30 real jobs, eval/.)
 """
+import hashlib
 import json
 import re
 from datetime import date
@@ -277,7 +278,7 @@ def score_pending(limit: int = 40, on_progress=None) -> dict:
     done = skipped = failed = 0
     todo = []
     for job in rows:
-        if prefilter(job["title"], job["description"]) is False:
+        if job["source"] != "manual" and prefilter(job["title"], job["description"]) is False:
             with db.connect() as c:
                 c.execute("UPDATE jobs SET is_student = 0, scored_at = datetime('now') WHERE id = ?", (job["id"],))
             skipped += 1
@@ -299,12 +300,58 @@ def score_pending(limit: int = 40, on_progress=None) -> dict:
             if not a:
                 failed += 1
                 continue
-            analysis = a.model_dump(include={"breakdown", "fits", "gaps", "gates", "keywords", "summary", "cv_reason", "student_reason"})
-            analysis["base_score"] = a.score     # after the hard caps, before the user's learned penalties
-            score, analysis["adjustments"] = preferences.adjust(a.score, analysis["gates"], a.track, prefs, a.keywords)
-            with db.connect() as c:
-                c.execute("""UPDATE jobs SET is_student = ?, score = ?, cv_version = ?, track = ?, analysis = ?,
-                             scored_at = datetime('now') WHERE id = ?""",
-                          (int(a.is_student_role), score, a.cv_version, a.track, json.dumps(analysis, ensure_ascii=False), job["id"]))
+            save(job["id"], a, prefs)
             done += 1
     return {"scored": done, "skipped_prefilter": skipped, "failed": failed}
+
+
+def save(job_id: int, a: JobAnalysis, prefs: dict) -> None:
+    """Store one analysis, with the user's learned penalties and boosts applied on top of the capped score."""
+    analysis = a.model_dump(include={"breakdown", "fits", "gaps", "gates", "keywords", "summary", "cv_reason", "student_reason"})
+    analysis["base_score"] = a.score     # after the hard caps, before the user's learned penalties and boosts
+    score, analysis["adjustments"] = preferences.adjust(a.score, analysis["gates"], a.track, prefs, a.keywords)
+    with db.connect() as c:
+        c.execute("""UPDATE jobs SET is_student = ?, score = ?, cv_version = ?, track = ?, analysis = ?,
+                     scored_at = datetime('now') WHERE id = ?""",
+                  (int(a.is_student_role), score, a.cv_version, a.track, json.dumps(analysis, ensure_ascii=False), job_id))
+
+
+# ---------- Jobs the user pastes in (from LinkedIn, SecretTLV, anywhere the scan can't reach) ----------
+class Pasted(BaseModel):
+    title: str = Field(description="The job title as written in the posting")
+    company: str = Field(description="Company name, or empty if not stated")
+    location: str = Field(description="City or 'Remote', or empty if not stated")
+    description: str = Field(description="The posting's own text: role, responsibilities, requirements, hours. "
+                                         "Copied as written, in its original language. Drop page clutter such as "
+                                         "menus, 'Apply' buttons, similar-jobs lists and applicant counts.")
+
+
+PASTE_SYSTEM = """You receive text a user copied from a job page (LinkedIn, a job board or a company site).
+Pull out the posting itself. Never translate, summarize or reword the posting text."""
+
+
+def add_pasted(text: str, url: str = "") -> int:
+    """Store a pasted posting and score it right away. Returns the job id. The pre-filter is skipped:
+    the user chose this job, so it always gets a full analysis."""
+    text = text.strip()
+    digest = hashlib.sha1(re.sub(r"\s+", " ", text).encode()).hexdigest()[:16]
+    with db.connect() as c:
+        row = c.execute("SELECT id FROM jobs WHERE source = 'manual' AND external_id = ?", (digest,)).fetchone()
+    if row:
+        return row["id"]
+    p = llm.generate(text[:12000], Pasted, system=PASTE_SYSTEM)
+    # The model must copy the posting, not rewrite it: if most of its words aren't in the paste, keep the paste
+    words = re.findall(r"\w+", p.description.lower())
+    source_words = set(re.findall(r"\w+", text.lower()))
+    description = p.description if words and sum(w in source_words for w in words) / len(words) > 0.9 else text
+    with db.connect() as c:
+        job_id = c.execute("""INSERT INTO jobs (source, external_id, title, company, location, url, description, track, status)
+                              VALUES ('manual', ?, ?, ?, ?, ?, ?, 'other', 'new')""",
+                           (digest, p.title.strip() or text.splitlines()[0][:120], p.company.strip(), p.location.strip(),
+                            url.strip(), description)).lastrowid
+        job = dict(c.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone())
+    a = analyze_batch([job], _profile_text()).get("J1")
+    if not a:
+        raise llm.LLMError("The model returned no analysis for this job")
+    save(job_id, a, preferences.learned())
+    return job_id
