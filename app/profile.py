@@ -36,12 +36,14 @@ Extract only what the source actually shows. Never infer a skill from a topic: "
 unless SQL use is described. Every fact needs an exact quote from the source as evidence.
 Kinds: experience = a role or position held (military service and volunteering count); education = a degree, school,
 expected graduation, GPA, honors or relevant courses (one fact each); project = something built or delivered; skill = a tool,
-method or programming language used hands-on; language = a spoken language and its level; strength = a trait demonstrated
+programming language, or method / practice the candidate applied (e.g. prompt engineering, LLM evaluation, web scraping,
+working with AI coding agents), one fact each, named the way a job posting would name it; language = a spoken language and its level; strength = a trait demonstrated
 by a concrete example (quote the example).
 Skip anything already in the existing profile unless the source adds evidence; then return it with exactly the same text
 so it is merged. Answer in English."""
 
-PICKY = "Prefer few solid facts over many weak ones."
+PICKY = ("Prefer few solid facts over many weak ones. But when the source describes the candidate's own work (a project "
+         "write-up, notes), return every distinct skill and method it shows hands-on, not only tool names.")
 COMPLETE = ("This is the candidate's own CV: be complete. Return every role, degree, course, project, skill, language "
             "and achievement it lists, with dates and numbers in detail. Include items already in the existing profile "
             "too, with exactly the same text, so they are merged rather than duplicated.")
