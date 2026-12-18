@@ -1,26 +1,26 @@
 # Before you start Career Fit
 
-Prepare these once, about 10 minutes in total. After that you only double-click `start.bat`.
+Prepare these once, about 5 minutes in total. After that you only double-click `start.bat`.
 
 ## Checklist
 
 | What | Why | Time |
 |---|---|---|
 | A Windows 10 or 11 computer | The app runs on your own computer | – |
-| Python 3.11 or newer | The app is written in Python | 5 min |
+| Python 3.11 or newer | The app is written in Python. Installed for you by `start.bat` | 2 min, automatic |
 | A Google account | To get a free Gemini key, the AI the app uses | – |
 | A Gemini API key | Lets the app read jobs and write CVs | 2 min |
 | Internet connection | Job sites and Gemini are online | – |
 | Optional: your current CV (PDF or Word) | The app can also build one from scratch | – |
 
-## 1. Install Python
+## 1. Python: nothing to do, usually
 
-1. Go to **https://www.python.org/downloads/** and click the yellow **Download Python** button.
-2. Run the file you downloaded.
-3. **Important:** on the first screen, tick **"Add python.exe to PATH"** at the bottom, then click **Install Now**.
-4. When it says "Setup was successful", close it.
+`start.bat` installs the official Python on its own the first time, if it's missing (with winget, which comes with
+Windows 10 and 11). It takes about 2 minutes.
 
-**To check it worked:** press the Windows key, type `cmd`, press Enter, and type `python --version`. You should see `Python 3.12` or newer. If you see "not recognized", or the Microsoft Store opens instead, run the installer again: choose **Modify**, then **Next**, then tick **"Add Python to environment variables"**.
+Only if it says **"Couldn't install Python automatically"**: go to **https://www.python.org/downloads/**, download
+and run the installer, tick **"Add python.exe to PATH"** on the first screen, click **Install Now**, then double-click
+`start.bat` again.
 
 ## 2. Get a free Gemini API key
 
@@ -55,7 +55,7 @@ The app then walks you through the rest: pasting your Gemini key, About you, you
 | Problem | Fix |
 |---|---|
 | `start.bat` opens in an editor instead of running | Double-click `start.bat`, not `start.ps1`. |
-| "Python is not installed" | Install it with **"Add python.exe to PATH"** ticked (step 1), then run `start.bat` again. |
+| "Couldn't install Python automatically" | Install it yourself with **"Add python.exe to PATH"** ticked (step 1), then run `start.bat` again. |
 | "Install failed" | Check your internet connection and run `start.bat` again. |
 | The browser shows "can't reach this page" | Wait a few seconds and refresh. The app takes a moment to start. |
 | "Google didn't accept this key" | Copy the whole key again from AI Studio, with no spaces. |

@@ -5,13 +5,12 @@ Career Fit scans Israeli job sites every day for student positions, scores how w
 builds and maintains your CVs, and tailors them for the jobs you like. It runs on your own computer:
 your data stays with you.
 
-0. First time? Read BEFORE_YOU_START.md: install Python and get a free Gemini key (about 10 minutes).
+0. First time? Read BEFORE_YOU_START.md: what to have ready, mainly a free Gemini key (about 5 minutes).
 
 1. Unzip the folder somewhere permanent, such as Documents\Career-Fit.
 
-2. Double-click start.bat. The first time it installs what the app needs (about a minute, it asks nothing).
-   If Python is missing, it opens the download page: install Python, tick "Add python.exe to PATH",
-   then double-click start.bat again.
+2. Double-click start.bat. The first time it installs what the app needs, Python included if it's missing
+   (a few minutes, it asks nothing).
    The app opens in your browser. Keep the black window open while you use it (minimized is fine).
 
 3. Everything else happens in the app, which walks you through it:
