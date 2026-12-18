@@ -96,6 +96,8 @@ Step 2, score the fit as if you were deciding whether this candidate should appl
 80-100 strong fit and realistic; 60-79 partial, worth a look; 40-59 weak; below 40 not relevant.
 Strong positives: explicitly a student position, Industrial Engineering & Management named as a target major, 2-3 days a week or
 flexible hours, no experience required, and work that builds toward data, AI, product, project or operations careers.
+Work outside those directions (content writing, website editing, customer service, sales, admin, tutoring, technician work)
+scores at most 50, even when every student criterion fits: it is easy to get but does little for the candidate's career.
 Never invent experience: base every fit only on facts in the CVs.
 
 Tracks: data = data/BI/analytics; product = product, project, operations coordination; ai = AI solutions, implementation, technical
@@ -139,6 +141,24 @@ def study_time_left(profile: str, today: date | None = None) -> str:
             f"\"at least 1.5 years / 3 semesters left\" is {verdict(later >= 3)}; "
             f"\"at least 1 year / 2 semesters left\" is {verdict(years >= 1)}; "
             f"\"graduates or at most one semester left\" is {verdict(later <= 1)}.")
+
+
+# On-site work here is too far for someone living in Tel Aviv and studying in Be'er Sheva. Checked in code because the
+# model sometimes misses a Hebrew city name. Jerusalem is not listed: it is ~35 minutes from Tel Aviv by train.
+FAR_PLACES = re.compile(
+    r"\b(?:haifa|krayot|kiryat (?:ata|bialik|motzkin|yam|shmona)|nesher|tirat carmel|yokneam|nazareth|afula|karmiel|acre|akko|nahariya|"
+    r"tiberias|safed|migdal haemek|eilat|hadera|caesarea|zichron)\b|"
+    r"חיפה|קריות|קריית (?:אתא|ביאליק|מוצקין|ים|שמונה)|נשר|טירת כרמל|יקנעם|נצרת|עפולה|כרמיאל|עכו|נהריה|טבריה|צפת|מגדל העמק|אילת|חדרה|קיסריה|זכרון יעקב",
+    re.I)
+REMOTE = re.compile(r"remote|hybrid|work from home|מהבית|היברידי|היברידית|עבודה מרחוק", re.I)
+
+
+def far_location(job: dict) -> str | None:
+    """The far place named in the job's location (or title), unless the posting allows remote or hybrid work."""
+    m = FAR_PLACES.search(f"{job.get('location') or ''} {job.get('title') or ''}")
+    if not m or REMOTE.search(job.get("description") or ""):
+        return None
+    return m.group(0)
 
 
 FULL_TIME = re.compile(r"משרה מלאה|full[- ]time", re.I)
@@ -196,8 +216,14 @@ Assess each of the {len(jobs)} jobs below independently. Return one entry per jo
     result = llm.generate(prompt, BatchAnalysis, system=SYSTEM)
     out = {}
     for a in result.jobs:
+        key = a.key.strip().upper()
+        idx = int(key[1:]) - 1 if key[1:].isdigit() else -1
+        place = far_location(jobs[idx]) if 0 <= idx < len(jobs) else None
+        if place and not any(g.kind == "location" and g.mandatory and not g.candidate_meets for g in a.gates):
+            a.gates.append(Gate(kind="location", requirement=f"On site in {place}, far from Tel Aviv and Be'er Sheva",
+                                mandatory=True, candidate_meets=False, quote=place))
         a.score = final_score(a)
-        out[a.key.strip().upper()] = a
+        out[key] = a
     return out
 
 

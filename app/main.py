@@ -4,9 +4,12 @@ from contextlib import asynccontextmanager
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import cvs, db, preferences, scan
+from . import cvs, db, llm, preferences, profile, scan, scheduler, tailor
+from .config import ROOT
 
 
 @asynccontextmanager
@@ -14,6 +17,7 @@ async def lifespan(app: FastAPI):
     db.init()
     if not cvs.all_versions():
         cvs.load_from_folder()
+    scheduler.start()
     yield
 
 
@@ -28,10 +32,12 @@ def _job_out(r) -> dict:
 
 # ---------- Jobs ----------
 @app.get("/api/jobs")
-def list_jobs(track: str = "all", sort: Literal["fit", "new"] = "fit", q: str = "", include_hidden: bool = False):
+def list_jobs(track: str = "all", sort: Literal["fit", "new"] = "fit", q: str = "", include_hidden: bool = False,
+              min_score: int | None = None):
+    """min_score defaults to the saved setting; the UI passes 0 and filters live while the slider moves."""
     s = db.get_settings()
     where = ["score IS NOT NULL", "score >= ?"]
-    args: list = [s["min_score"]]
+    args: list = [s["min_score"] if min_score is None else min_score]
     if s["student_only"]:
         where.append("is_student = 1")
     if not include_hidden:
@@ -176,3 +182,150 @@ def get_cvs():
 @app.post("/api/cvs/reload")
 def reload_cvs():
     return {"loaded": cvs.load_from_folder()}
+
+
+def _llm_call(fn, *args, **kw):
+    """Run a model call and turn its failures into a readable 503 for the UI."""
+    try:
+        return fn(*args, **kw)
+    except llm.LLMError as e:
+        msg = str(e)
+        if ("RESOURCE_EXHAUSTED" in msg or "429" in msg) and "per day" in msg.lower():
+            msg = "Gemini's free daily limit is used up, for the fallback model too. Try again tomorrow."
+        elif "RESOURCE_EXHAUSTED" in msg or "429" in msg:
+            msg = "Gemini is rate-limiting requests. Try again in a minute."
+        elif any(s in msg for s in ("503", "504", "UNAVAILABLE", "DEADLINE")):
+            msg = "Gemini is overloaded right now. Try again in a minute."
+        raise HTTPException(503, msg)
+
+
+@app.get("/api/cvs/{letter}/pdf")
+def cv_pdf(letter: str):
+    path = cvs.pdf_path(letter.upper())
+    if not path:
+        raise HTTPException(404, "No PDF for that CV version in CV_DIR")
+    return FileResponse(path, media_type="application/pdf")
+
+
+@app.post("/api/keywords/suggest")
+def suggest_keywords():
+    return {"added": _llm_call(profile.suggest_keywords), "keywords": db.get_keywords()}
+
+
+# ---------- Profile ----------
+@app.get("/api/profile")
+def get_profile():
+    return profile.overview()
+
+
+class TextIn(BaseModel):
+    text: str
+    source: str = "your notes"
+
+
+@app.post("/api/profile/extract")
+def extract_text(body: TextIn):
+    if len(body.text.strip()) < 15:
+        raise HTTPException(422, "Write a sentence or two first")
+    return {"added": _llm_call(profile.extract, body.text, body.source), **profile.overview()}
+
+
+class FileIn(BaseModel):
+    name: str
+    data: str        # base64; the file itself is never stored
+
+
+@app.post("/api/profile/files")
+def extract_files(files: list[FileIn]):
+    added, unreadable = 0, []
+    for f in files:
+        try:
+            text = profile.file_text(f.name, profile.decode_upload(f.data))
+        except Exception:
+            unreadable.append(f.name)
+            continue
+        if len(text) < 30:
+            unreadable.append(f.name)
+            continue
+        added += _llm_call(profile.extract, text, f.name)
+    return {"added": added, "unreadable": unreadable, **profile.overview()}
+
+
+@app.post("/api/profile/import-cvs")
+def import_cvs():
+    return {"added": _llm_call(profile.import_cvs), **profile.overview()}
+
+
+class ApproveIn(BaseModel):
+    text: str | None = None
+
+
+@app.post("/api/profile/facts/{fact_id}/approve")
+def approve_fact(fact_id: int, body: ApproveIn):
+    res = profile.approve(fact_id, body.text)
+    if not res:
+        raise HTTPException(404, "No such finding")
+    return {**res, **profile.overview()}
+
+
+@app.delete("/api/profile/facts/{fact_id}")
+def delete_fact(fact_id: int):
+    with db.connect() as c:
+        row = c.execute("SELECT * FROM profile_facts WHERE id = ?", (fact_id,)).fetchone()
+        c.execute("DELETE FROM profile_facts WHERE id = ?", (fact_id,))
+    return {"deleted": dict(row) if row else None, **profile.overview()}
+
+
+class RestoreIn(BaseModel):
+    kind: str
+    text: str
+    detail: str | None = ""
+    sources: str
+    evidence: str | None = ""
+    status: str = "pending"
+
+
+@app.post("/api/profile/facts/restore")
+def restore_fact(body: RestoreIn):
+    """Undo for a discard."""
+    with db.connect() as c:
+        c.execute("INSERT INTO profile_facts (kind, text, detail, sources, evidence, status) VALUES (?, ?, ?, ?, ?, ?)",
+                  (body.kind, body.text, body.detail, body.sources, body.evidence, body.status))
+    return profile.overview()
+
+
+@app.get("/api/profile/export", response_class=PlainTextResponse)
+def export_profile():
+    return profile.export_text()
+
+
+# ---------- Tailor ----------
+class ChatIn(BaseModel):
+    job_id: int
+    cv: Literal["A", "B", "C"]
+    blocks: list[dict] | None = None
+    history: list[dict] = []
+    message: str = ""
+
+
+@app.post("/api/tailor/chat")
+def tailor_chat(body: ChatIn):
+    try:
+        return _llm_call(tailor.chat, body.job_id, body.cv, body.blocks, body.history, body.message)
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+
+
+class DraftIn(BaseModel):
+    job_id: int
+    cv: Literal["A", "B", "C"]
+    blocks: list[dict]
+
+
+@app.post("/api/tailor/drafts")
+def save_draft(body: DraftIn):
+    return {"id": tailor.save_draft(body.job_id, body.cv, body.blocks)}
+
+
+# The UI. Mounted last so it never shadows an /api route.
+app.mount("/", StaticFiles(directory=ROOT / "web", html=True), name="web")

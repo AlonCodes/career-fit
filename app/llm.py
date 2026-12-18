@@ -1,10 +1,11 @@
 """The only place that talks to an LLM. Switch providers in .env, not in the UI."""
 import time
+from datetime import date
 import threading
 
 from pydantic import BaseModel
 
-from .config import GEMINI_API_KEY, GEMINI_MODEL, LLM_PROVIDER
+from .config import GEMINI_API_KEY, GEMINI_FALLBACK_MODEL, GEMINI_MODEL, LLM_PROVIDER
 
 # Free tiers allow only a few requests per minute: keep a gap between calls
 MIN_INTERVAL_SECONDS = 4.5
@@ -23,6 +24,14 @@ def _throttle():
         if wait > 0:
             time.sleep(wait)
         _last_call = time.monotonic()
+
+
+_exhausted: dict[str, date] = {}     # model -> the day its daily quota ran out
+
+
+def current_model() -> str:
+    """The main model, or the fallback while the main model's daily quota is used up."""
+    return GEMINI_FALLBACK_MODEL if _exhausted.get(GEMINI_MODEL) == date.today() and GEMINI_FALLBACK_MODEL else GEMINI_MODEL
 
 
 def generate(prompt: str, schema: type[BaseModel], system: str = "") -> BaseModel:
@@ -44,12 +53,17 @@ def generate(prompt: str, schema: type[BaseModel], system: str = "") -> BaseMode
     )
     for attempt in range(4):
         _throttle()
+        model = current_model()
         try:
-            resp = client.models.generate_content(model=GEMINI_MODEL, contents=prompt, config=config)
+            resp = client.models.generate_content(model=model, contents=prompt, config=config)
         except errors.APIError as e:
             # 429 = rate limit, 5xx = busy: wait and try again
             daily_quota_gone = "PerDay" in str(e) or "per day" in str(e).lower()
-            if getattr(e, "code", None) in (429, 500, 503) and attempt < 3 and not daily_quota_gone:
+            if daily_quota_gone and model != GEMINI_FALLBACK_MODEL and GEMINI_FALLBACK_MODEL:
+                # The main model's free daily quota is small: carry on with the lighter model until tomorrow
+                _exhausted[model] = date.today()
+                continue
+            if getattr(e, "code", None) in (429, 500, 503, 504) and attempt < 3 and not daily_quota_gone:
                 time.sleep(15 * (attempt + 1))
                 continue
             raise LLMError(f"Gemini error: {e}") from e

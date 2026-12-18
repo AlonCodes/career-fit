@@ -54,6 +54,20 @@ CREATE TABLE IF NOT EXISTS cv_versions (
     text    TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS cv_layouts (       -- a CV version split into editable blocks (tailor.py)
+    letter  TEXT PRIMARY KEY,
+    blocks  TEXT NOT NULL,
+    digest  TEXT NOT NULL              -- hash of the CV text the blocks came from
+);
+
+CREATE TABLE IF NOT EXISTS cv_drafts (
+    id         INTEGER PRIMARY KEY,
+    job_id     INTEGER REFERENCES jobs(id) ON DELETE SET NULL,
+    letter     TEXT NOT NULL,
+    blocks     TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE TABLE IF NOT EXISTS settings (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -87,12 +101,14 @@ DEFAULT_SETTINGS = {
 }
 
 DEFAULT_KEYWORDS = {
-    # Israeli boards list student jobs in Hebrew ("סטודנט" = student); LinkedIn also gets English terms
-    "data": ["סטודנט דאטה", "סטודנט אנליסט", "student data analyst"],
-    "ai": ["סטודנט AI", "AI student"],
-    "product": ["סטודנט פרויקטים", "סטודנט תפעול"],
-    "ie": ["סטודנט הנדסת תעשייה", "סטודנט תכנון ובקרה"],
+    # Israeli boards list student jobs in Hebrew ("סטודנט" = student); tech companies and LinkedIn post in English
+    "data": ["סטודנט דאטה", "סטודנט אנליסט", "student data analyst", "data analyst intern", "junior data analyst"],
+    "ai": ["סטודנט AI", "AI student", "AI implementation student"],
+    "product": ["סטודנט פרויקטים", "סטודנט תפעול", "operations student", "project coordinator student"],
+    "ie": ["סטודנט הנדסת תעשייה", "סטודנט תכנון ובקרה", "industrial engineering student", "supply chain student"],
 }
+
+KEYWORDS_VERSION = 2
 
 
 @contextmanager
@@ -112,9 +128,13 @@ def init():
         c.executescript(SCHEMA)
         for k, v in DEFAULT_SETTINGS.items():
             c.execute("INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)", (k, json.dumps(v)))
-        if not c.execute("SELECT 1 FROM keywords LIMIT 1").fetchone():
+        version = c.execute("SELECT value FROM settings WHERE key = 'keywords_version'").fetchone()
+        if not version or json.loads(version[0]) < KEYWORDS_VERSION:
+            # New default terms reach existing databases once; terms the user deleted later are not re-added
             for track, words in DEFAULT_KEYWORDS.items():
-                c.executemany("INSERT INTO keywords (track, word, auto) VALUES (?, ?, 0)", [(track, w) for w in words])
+                c.executemany("INSERT OR IGNORE INTO keywords (track, word, auto) VALUES (?, ?, 0)", [(track, w) for w in words])
+            c.execute("INSERT INTO settings (key, value) VALUES ('keywords_version', ?) "
+                      "ON CONFLICT(key) DO UPDATE SET value = excluded.value", (json.dumps(KEYWORDS_VERSION),))
 
 
 def get_settings() -> dict:

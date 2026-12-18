@@ -14,6 +14,8 @@ DB_PATH = DATA_DIR / "career_fit.db"
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "gemini").lower()
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
+# Used for the rest of the day once the main model's free daily quota (about 20 requests) runs out. Empty = no fallback.
+GEMINI_FALLBACK_MODEL = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite")
 
 # Folder with the CV PDFs; their text seeds the profile on first run
 CV_DIR = Path(os.getenv("CV_DIR", ""))
