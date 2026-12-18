@@ -52,6 +52,9 @@ The app then walks you through the rest: pasting your Gemini key, About you, you
 
 ## If something goes wrong
 
+Prefer to be walked through it? Give `SETUP_WITH_CLAUDE.md` to Claude: it guides you through every step except
+the key, which you paste only into the app.
+
 | Problem | Fix |
 |---|---|
 | `start.bat` opens in an editor instead of running | Double-click `start.bat`, not `start.ps1`. |

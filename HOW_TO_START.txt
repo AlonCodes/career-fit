@@ -6,6 +6,7 @@ builds and maintains your CVs, and tailors them for the jobs you like. It runs o
 your data stays with you.
 
 0. First time? Read BEFORE_YOU_START.md: what to have ready, mainly a free Gemini key (about 5 minutes).
+   Prefer a guide? Attach SETUP_WITH_CLAUDE.md in a chat with Claude and it walks you through the launch.
 
 1. Unzip the folder somewhere permanent, such as Documents\Career-Fit.
 

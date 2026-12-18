@@ -46,6 +46,7 @@ Hand labels were dropped in favour of learning from real use: every "Not relevan
 ## Run it
 
 First time? [BEFORE_YOU_START.md](BEFORE_YOU_START.md) lists what to prepare: mainly a free Gemini key (Python installs itself).
+Prefer a guide? Give [SETUP_WITH_CLAUDE.md](SETUP_WITH_CLAUDE.md) to Claude and it walks you through the launch.
 
 On Windows, double-click `start.bat`. The first time, it installs the packages (asks nothing) and opens the app,
 which asks for a free Gemini key and walks through the rest: About you, Profile, CVs, first scan.
