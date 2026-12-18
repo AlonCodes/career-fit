@@ -358,6 +358,8 @@
   .modal textarea:focus, .modal input:focus { border-color: var(--hover-border); }
   .modal .foot { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 14px; }
   .modal .foot .hint { margin-right: auto; font-size: 12px; color: var(--ash); }
+  .about input, .about textarea { width: min(280px, 40vw); box-sizing: border-box; background: var(--surface-elevated); border: 1px solid var(--hairline); border-radius: var(--r-md); color: var(--ink); padding: 7px 10px; font: inherit; font-size: 13px; outline: none; resize: vertical; }
+  .about input:focus, .about textarea:focus { border-color: var(--hover-border); }
 </style>
 </head>
 <body>
@@ -425,7 +427,7 @@
         <div class="profile-inner">
           <div>
             <h2 class="section-title">Tell it about you</h2>
-            <p class="section-sub">Write freely. The agent sorts what you write into experience, skills, strengths and projects, and sends each finding to review before it's saved.</p>
+            <p class="section-sub">Write freely. The agent sorts what you write into experience, education, skills, languages, strengths and projects, and sends each finding to review before it's saved.</p>
             <textarea class="story" id="story" placeholder="e.g. This semester I took an optimization course and built a production-planning model in Excel Solver for a factory case study. I used Python and pandas to clean the demand data…"></textarea>
             <div class="input-foot">
               <span class="hint">Nothing is saved until you approve it</span>
@@ -438,13 +440,15 @@
             </button>
             <input type="file" id="file" multiple hidden>
 
-            <div class="card import-card" id="import-card" hidden>
-              <div><div class="t">Your profile is empty</div><div class="d">Start from your CVs: the agent reads all three versions and adds what they show. You can edit or remove anything later.</div></div>
+            <div class="card import-card" id="import-card">
+              <div><div class="t" id="import-t">Your profile is empty</div><div class="d" id="import-d"></div></div>
               <button class="btn btn-primary click" id="import-cvs">Import from my CVs</button>
             </div>
             <div class="facts">
               <div class="card wide"><h3>Experience</h3><div id="f-experience"></div></div>
+              <div class="card wide"><h3>Education</h3><div id="f-education"></div></div>
               <div class="card"><h3>Skills</h3><div class="chips" id="f-skills"></div><p class="note">The number is how many sources back each skill.</p></div>
+              <div class="card"><h3>Languages</h3><div id="f-languages"></div></div>
               <div class="card"><h3>Strengths</h3><div id="f-strengths"></div></div>
               <div class="card wide"><h3>Projects</h3><div id="f-projects"></div></div>
             </div>
@@ -504,6 +508,14 @@
     <section class="screen" id="screen-settings">
       <div class="settings">
         <div class="settings-inner">
+          <div class="card about">
+            <h3>About you</h3>
+            <div class="setting"><div><div class="t">Your major</div><div class="d">Jobs aimed at other majors are marked as a mismatch</div></div><div class="end"><input id="s-field" placeholder="e.g. Industrial Engineering &amp; Management"></div></div>
+            <div class="setting"><div><div class="t">Where you live</div><div class="d">Used to judge the commute</div></div><div class="end"><input id="s-home" placeholder="e.g. Tel Aviv"></div></div>
+            <div class="setting"><div><div class="t">Where you study</div><div class="d">Student jobs have to fit around campus days</div></div><div class="end"><input id="s-campus" placeholder="e.g. Be'er Sheva (Ben-Gurion University)"></div></div>
+            <div class="setting" style="align-items:flex-start"><div><div class="t">Too far for on-site work</div><div class="d">Comma-separated, in English and Hebrew. An on-site job in one of these is a dealbreaker; remote or hybrid is fine.</div></div><div class="end"><textarea id="s-far" dir="auto" rows="3" placeholder="e.g. Haifa, Eilat, חיפה, אילת"></textarea></div></div>
+          </div>
+
           <div class="card">
             <h3>Sources</h3>
             <div id="sources"></div>

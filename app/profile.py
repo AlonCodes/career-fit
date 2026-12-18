@@ -16,12 +16,12 @@ from pypdf import PdfReader
 
 from . import cvs, db, llm
 
-KINDS = ("experience", "skill", "strength", "project")
+KINDS = ("experience", "education", "skill", "language", "strength", "project")
 MAX_SOURCE_CHARS = 30_000
 
 
 class Fact(BaseModel):
-    kind: Literal["experience", "skill", "strength", "project"]
+    kind: Literal["experience", "education", "skill", "language", "strength", "project"]
     text: str = Field(description="For a skill: its usual name (e.g. 'Power BI'). Otherwise a short claim, max 12 words")
     detail: str = Field(description="Optional context: where, when, numbers. Empty string if none")
     evidence: str = Field(description="Exact short quote from the source that proves it, max 25 words")
@@ -34,10 +34,17 @@ class Extraction(BaseModel):
 SYSTEM = """You build a student's career profile from material they give you (notes, project files, a CV).
 Extract only what the source actually shows. Never infer a skill from a topic: "a course about databases" is not "SQL"
 unless SQL use is described. Every fact needs an exact quote from the source as evidence.
-Kinds: experience = a role or position held; project = something built or delivered; skill = a tool, method or
-language used hands-on; strength = a trait demonstrated by a concrete example (quote the example).
-Prefer few solid facts over many weak ones. Skip anything already in the existing profile unless the source adds
-evidence; then return it with exactly the same text so it is merged. Answer in English."""
+Kinds: experience = a role or position held (military service and volunteering count); education = a degree, school,
+expected graduation, GPA, honors or relevant courses (one fact each); project = something built or delivered; skill = a tool,
+method or programming language used hands-on; language = a spoken language and its level; strength = a trait demonstrated
+by a concrete example (quote the example).
+Skip anything already in the existing profile unless the source adds evidence; then return it with exactly the same text
+so it is merged. Answer in English."""
+
+PICKY = "Prefer few solid facts over many weak ones."
+COMPLETE = ("This is the candidate's own CV: be complete. Return every role, degree, course, project, skill, language "
+            "and achievement it lists, with dates and numbers in detail. Include items already in the existing profile "
+            "too, with exactly the same text, so they are merged rather than duplicated.")
 
 
 def norm(text: str) -> str:
@@ -77,7 +84,7 @@ def extract(text: str, source: str, status: str = "pending") -> int:
     """Mine one source. New facts go to review (or straight in, for the user's own CVs). Returns how many."""
     existing = "\n".join(f"- [{f['kind']}] {f['text']}" for f in _approved()) or "(empty)"
     prompt = f"EXISTING PROFILE\n{existing}\n\nSOURCE: {source}\n{norm(text)[:MAX_SOURCE_CHARS]}"
-    facts = llm.generate(prompt, Extraction, system=SYSTEM).facts
+    facts = llm.generate(prompt, Extraction, system=SYSTEM + "\n" + (COMPLETE if source == "CV" else PICKY)).facts
     added = 0
     with db.connect() as c:
         for f in facts:
@@ -100,10 +107,9 @@ def extract(text: str, source: str, status: str = "pending") -> int:
 
 def import_cvs() -> int:
     """Seed the profile from the CV versions. They are the user's own words, so the facts skip review."""
-    total = 0
-    for letter, v in cvs.all_versions().items():
-        total += extract(v["text"], "CV", status="approved")
-    return total
+    # All versions in one call: fewer requests, and the model sees which lines repeat across versions
+    text = "\n\n".join(f"--- CV version {k} ---\n{v['text']}" for k, v in cvs.all_versions().items())
+    return extract(text, "CV", status="approved") if text else 0
 
 
 def overview() -> dict:

@@ -87,7 +87,7 @@ class Edit(BaseModel):
 
 
 class NewFact(BaseModel):
-    kind: Literal["experience", "skill", "strength", "project"]
+    kind: Literal["experience", "education", "skill", "language", "strength", "project"]
     text: str
     evidence: str = Field(description="The user's own words from this chat")
 
@@ -177,12 +177,58 @@ def _known_text() -> str:
     return re.sub(r"\s+", " ", norm(" ".join(v["text"] for v in cvs.all_versions().values()) + " " + facts).lower())
 
 
+def _source_line(term: str) -> str:
+    """The profile fact or line of another CV that mentions a term, as evidence for a 'can' keyword."""
+    t = term.lower()
+    with db.connect() as c:
+        for r in c.execute("SELECT text, detail FROM profile_facts WHERE status = 'approved'"):
+            line = f"{r['text']} {r['detail'] or ''}".strip()
+            if t in line.lower():
+                return line
+    for v in cvs.all_versions().values():
+        for line in norm(v["text"]).splitlines():
+            if t in line.lower():
+                return line.strip()[:160]
+    return ""
+
+
+def first_turn(job: dict, letter: str, blocks: list[dict]) -> dict:
+    """The opening message, worked out in code from the keywords found at scoring time: instant and no model call."""
+    terms = (json.loads(job["analysis"]).get("keywords", []) if job.get("analysis") else [])[:10]
+    on_cv = re.sub(r"\s+", " ", " ".join(b["text"] for b in blocks)).lower()
+    known = _known_text()
+    keywords = []
+    for t in terms:
+        low = t.lower()
+        if low in on_cv:
+            keywords.append({"term": t, "status": "match", "evidence": ""})
+        elif low in known:
+            keywords.append({"term": t, "status": "can", "evidence": _source_line(t)})
+        else:
+            keywords.append({"term": t, "status": "miss", "evidence": ""})
+    match = [k["term"] for k in keywords if k["status"] == "match"]
+    can = [k["term"] for k in keywords if k["status"] == "can"]
+    miss = [k["term"] for k in keywords if k["status"] == "miss"]
+    if not keywords:
+        reply = "Tell me what to change: for example, which skill from the posting to bring forward."
+    else:
+        parts = [f"This CV already shows {len(match)} of the posting's {len(keywords)} key terms."]
+        if can:
+            parts.append(f"Your profile or another CV version backs {', '.join(can)}: click one to add it.")
+        if miss:
+            parts.append(f"I found no evidence for {', '.join(miss)}. If you have it, tell me and I'll send it to your Profile review.")
+        reply = " ".join(parts)
+    return {"reply": reply, "keywords": keywords, "edits": [], "facts_sent": 0, "blocks": blocks}
+
+
 def chat(job_id: int, letter: str, blocks: list[dict] | None, history: list[dict], message: str) -> dict:
     with db.connect() as c:
         job = c.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
     if not job:
         raise ValueError("No such job")
     blocks = blocks or layout(letter)
+    if not message.strip() and not history:
+        return first_turn(dict(job), letter, blocks)
     talk = "\n".join(f"{m['who'].upper()}: {m['text']}" for m in history[-12:])
     prompt = _context(dict(job), letter, blocks) + f"\n\nCHAT SO FAR:\n{talk or '(none)'}\n\nUSER: {message or '(first turn: no message)'}"
     r = llm.generate(prompt, Reply, system=SYSTEM)

@@ -40,7 +40,7 @@ CREATE TABLE IF NOT EXISTS keywords (
 
 CREATE TABLE IF NOT EXISTS profile_facts (
     id       INTEGER PRIMARY KEY,
-    kind     TEXT NOT NULL,           -- experience | skill | strength | project
+    kind     TEXT NOT NULL,           -- experience | education | skill | language | strength | project
     text     TEXT NOT NULL,
     detail   TEXT,
     sources  TEXT NOT NULL,           -- JSON list of source names
@@ -98,6 +98,11 @@ DEFAULT_SETTINGS = {
     "scan_time": "08:00",
     "scan_enabled": True,
     "sources": {"linkedin": True, "alljobs": True, "jobmaster": True},
+    # About the user, so nothing personal is hard-coded. Empty until set in Settings.
+    "home": "",           # where they live, e.g. "Tel Aviv"
+    "campus": "",         # where they study, e.g. "Be'er Sheva (Ben-Gurion University)"
+    "field": "",          # their major, e.g. "Industrial Engineering & Management"
+    "far_places": "",     # comma-separated places too far for on-site work, in English and/or Hebrew
 }
 
 DEFAULT_KEYWORDS = {

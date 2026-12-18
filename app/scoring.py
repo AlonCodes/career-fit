@@ -84,18 +84,18 @@ Step 1, gates. List every hard requirement and whether the candidate meets it, b
 - degree_completed: a finished degree, "graduates", or limits like "no more than one semester left".
 - schedule: full-time (משרה מלאה), fixed 5-day or 08:00-16:00 hours, or shifts that clash with full-time studies.
   Fixed hours every weekday (even part-time mornings, e.g. 08:00-14:00 Sunday-Thursday) also clash with a full course load.
-- field_of_study: a required major other than Industrial Engineering & Management (e.g. electrical, chemistry, civil, geography).
+- field_of_study: a required major other than the candidate's own (given with the profile) (e.g. electrical, chemistry, civil, geography).
   If a student role is aimed at students of another major ("for geography / architecture students"), that counts too, even if not called mandatory.
   Urban or statutory planning (תכנון עירוני / סטטוטורי) is a different field from operations or production planning.
 - language: a required language the CVs do not show (e.g. Arabic).
-- location: a workplace far from both Tel Aviv (home) and Be'er Sheva (university), e.g. the north or Jerusalem for an on-site role.
+- location: an on-site workplace far (more than about an hour) from both the candidate's home and campus (given with the profile).
 - domain_experience: mandatory experience in a specific industry or tool the CVs do not show (e.g. "ניסיון בשילוח - חובה").
   Words like חובה / must / required make it mandatory even in an otherwise student-friendly posting.
 Mark requirements written as an advantage (יתרון) as mandatory=false.
 
 Step 2, score the fit as if you were deciding whether this candidate should apply:
 80-100 strong fit and realistic; 60-79 partial, worth a look; 40-59 weak; below 40 not relevant.
-Strong positives: explicitly a student position, Industrial Engineering & Management named as a target major, 2-3 days a week or
+Strong positives: explicitly a student position, the candidate's major named as a target major, 2-3 days a week or
 flexible hours, no experience required, and work that builds toward data, AI, product, project or operations careers.
 Work outside those directions (content writing, website editing, customer service, sales, admin, tutoring, technician work)
 scores at most 50, even when every student criterion fits: it is easy to get but does little for the candidate's career.
@@ -103,11 +103,13 @@ Never invent experience: base every fit only on facts in the CVs.
 
 Tracks: data = data/BI/analytics; product = product, project, operations coordination; ai = AI solutions, implementation, technical
 customer roles; ie = industrial engineering, planning, quality, supply chain; other = anything else.
-CV versions: A = operations & projects, B = technical AI, C = data analyst. Pick the one whose emphasis best matches the work."""
+Pick the CV version whose emphasis best matches the work (the versions are listed with the profile)."""
 
 
 def _profile_text() -> str:
-    parts = [f"--- CV version {k} ({v['name']}) ---\n{v['text']}" for k, v in cvs.all_versions().items()]
+    versions = cvs.all_versions()
+    parts = ["CV versions available: " + ", ".join(f"{k} = {v['name']}" for k, v in versions.items())]
+    parts += [f"--- CV version {k} ({v['name']}) ---\n{v['text']}" for k, v in versions.items()]
     with db.connect() as c:
         facts = c.execute("SELECT kind, text, detail FROM profile_facts WHERE status = 'approved'").fetchall()
     if facts:
@@ -116,6 +118,18 @@ def _profile_text() -> str:
 
 
 GRADUATION = re.compile(r"expected\s*(?:graduation\s*)?(?:[A-Za-z]+\s+)?(20\d\d)", re.I)
+
+
+def about_candidate() -> str:
+    s = db.get_settings()
+    parts = []
+    if s.get("field"):
+        parts.append(f"The candidate's major is {s['field']}.")
+    if s.get("campus"):
+        parts.append(f"They study full-time in {s['campus']}.")
+    if s.get("home"):
+        parts.append(f"They live in {s['home']}.")
+    return " ".join(parts) or "The candidate is a full-time university student (major and location: see the CVs)."
 
 
 def semesters_left(profile: str, today: date | None = None) -> int | None:
@@ -182,19 +196,23 @@ def study_time_left(profile: str, today: date | None = None) -> str:
             f"\"graduates or at most one semester left\" is {'MET' if later <= 1 else 'NOT met'}.")
 
 
-# On-site work here is too far for someone living in Tel Aviv and studying in Be'er Sheva. Checked in code because the
-# model sometimes misses a Hebrew city name. Jerusalem is not listed: it is ~35 minutes from Tel Aviv by train.
-FAR_PLACES = re.compile(
-    r"\b(?:haifa|krayot|kiryat (?:ata|bialik|motzkin|yam|shmona)|nesher|tirat carmel|yokneam|nazareth|afula|karmiel|acre|akko|nahariya|"
-    r"tiberias|safed|migdal haemek|eilat|hadera|caesarea|zichron)\b|"
-    r"חיפה|קריות|קריית (?:אתא|ביאליק|מוצקין|ים|שמונה)|נשר|טירת כרמל|יקנעם|נצרת|עפולה|כרמיאל|עכו|נהריה|טבריה|צפת|מגדל העמק|אילת|חדרה|קיסריה|זכרון יעקב",
-    re.I)
+# Places too far for on-site work, from Settings. Checked in code because the model sometimes misses a Hebrew city name.
+def far_places() -> re.Pattern | None:
+    names = [n.strip() for n in re.split(r"[,\n]", db.get_settings().get("far_places") or "") if n.strip()]
+    if not names:
+        return None
+    # English names as whole words ("acre" not in "acres"); Hebrew without: a city often carries a prefix (בחיפה = in Haifa)
+    alts = [rf"\b{re.escape(n)}\b" if n.isascii() else re.escape(n) for n in sorted(names, key=len, reverse=True)]
+    return re.compile("|".join(alts), re.I)
+
+
 REMOTE = re.compile(r"remote|hybrid|work from home|מהבית|היברידי|היברידית|עבודה מרחוק", re.I)
 
 
 def far_location(job: dict) -> str | None:
     """The far place named in the job's location (or title), unless the posting allows remote or hybrid work."""
-    m = FAR_PLACES.search(f"{job.get('location') or ''} {job.get('title') or ''}")
+    pattern = far_places()
+    m = pattern.search(f"{job.get('location') or ''} {job.get('title') or ''}") if pattern else None
     if not m or REMOTE.search(job.get("description") or ""):
         return None
     return m.group(0)
@@ -245,7 +263,7 @@ Text: {(job['description'] or '(only the title is available)')[:3000]}""")
     prompt = f"""CANDIDATE PROFILE
 {profile}
 
-The candidate studies at Ben-Gurion University (Be'er Sheva) full-time and lives in Tel Aviv.
+{about_candidate()}
 {study_time_left(profile)}
 {preferences.prompt_note()}
 
@@ -261,7 +279,7 @@ Assess each of the {len(jobs)} jobs below independently. Return one entry per jo
         idx = int(key[1:]) - 1 if key[1:].isdigit() else -1
         place = far_location(jobs[idx]) if 0 <= idx < len(jobs) else None
         if place and not any(g.kind == "location" and g.mandatory and not g.candidate_meets for g in a.gates):
-            a.gates.append(Gate(kind="location", requirement=f"On site in {place}, far from Tel Aviv and Be'er Sheva",
+            a.gates.append(Gate(kind="location", requirement=f"On site in {place}, too far from home and campus",
                                 mandatory=True, candidate_meets=False, quote=place))
         a.score = final_score(a)
         out[key] = a
@@ -309,6 +327,9 @@ def save(job_id: int, a: JobAnalysis, prefs: dict) -> None:
     """Store one analysis, with the user's learned penalties and boosts applied on top of the capped score."""
     analysis = a.model_dump(include={"breakdown", "fits", "gaps", "gates", "keywords", "summary", "cv_reason", "student_reason"})
     analysis["base_score"] = a.score     # after the hard caps, before the user's learned penalties and boosts
+    have = list(cvs.all_versions())
+    if have and a.cv_version not in have:       # someone with fewer than three CV versions
+        a.cv_version = have[0]
     score, analysis["adjustments"] = preferences.adjust(a.score, analysis["gates"], a.track, prefs, a.keywords)
     with db.connect() as c:
         c.execute("""UPDATE jobs SET is_student = ?, score = ?, cv_version = ?, track = ?, analysis = ?,

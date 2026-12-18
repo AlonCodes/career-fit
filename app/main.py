@@ -165,6 +165,10 @@ class SettingsIn(BaseModel):
     scan_time: str | None = None
     scan_enabled: bool | None = None
     sources: dict[str, bool] | None = None
+    home: str | None = None
+    campus: str | None = None
+    field: str | None = None
+    far_places: str | None = None
 
 
 @app.put("/api/settings")

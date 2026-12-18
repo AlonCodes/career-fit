@@ -45,12 +45,10 @@ Hand labels were dropped in favour of learning from real use: every "Not relevan
 
 ## Run it
 
-```powershell
-python -m venv .venv
-.venv\Scripts\pip install -r requirements.txt
-copy .env.example .env     # then add your GEMINI_API_KEY and CV_DIR
-.\start.bat                # or double-click it: starts the app and opens http://127.0.0.1:8000
-```
+On Windows, double-click `setup.bat` once: it installs the packages and asks for a free Gemini key and your CV folder.
+Then double-click `start.bat`, which opens http://127.0.0.1:8000. `HOW_TO_START.txt` walks through the first run.
+Nothing personal is built in: your major, home, campus and too-far places are set in Settings > About you, and the
+CVs (up to three versions, any file names) are read from your own folder.
 
 The API docs are at http://127.0.0.1:8000/docs. The design reference for the UI is in `mockups/`.
 

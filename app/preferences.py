@@ -18,7 +18,7 @@ from . import db
 # key -> (label shown in the UI, gate kinds it maps to, hint added to the prompt)
 REASONS: dict[str, tuple[str, list[str], str]] = {
     "distance": ("Too far to commute", ["location"],
-                 "be strict about commute: flag an on-site role more than about an hour from both Tel Aviv and Be'er Sheva as a location gate"),
+                 "be strict about commute: flag an on-site role more than about an hour from both the candidate's home and campus as a location gate"),
     "schedule": ("Hours don't fit my studies", ["schedule"],
                  "be strict about hours: flag fixed daily hours, shifts, or more than 3 days a week as a schedule gate"),
     "experience": ("Needs experience I don't have", ["experience_years", "domain_experience"],

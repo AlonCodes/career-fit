@@ -6,7 +6,7 @@ import threading
 import time
 from datetime import datetime
 
-from . import db, scan
+from . import cvs, db, scan
 
 CHECK_EVERY_SECONDS = 30
 _started = False
@@ -23,7 +23,8 @@ def _loop():
     while True:
         try:
             now = datetime.now()
-            if due(now, db.get_settings()) and not scan.state["running"]:
+            # No CVs yet (a fresh install): nothing to score against, so wait until setup is done
+            if due(now, db.get_settings()) and not scan.state["running"] and cvs.all_versions():
                 db.set_setting("last_auto_scan", now.date().isoformat())
                 scan.run_in_background()
         except Exception as e:          # never let the scheduler thread die

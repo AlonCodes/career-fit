@@ -4,7 +4,7 @@
 const TRACKS = { data: 'Data', product: 'Product & Project', ai: 'Technical AI', ie: 'Industrial Eng.', other: 'Other' };
 const SITES = { manual: ['+', 'Added by you', ''], linkedin: ['in', 'LinkedIn', 'Entry-level and internship searches'], alljobs: ['AJ', 'AllJobs', 'Guest job search'], jobmaster: ['JM', 'JobMaster', 'Guest job search'] };
 const TRACK_CV = { data: 'C', ai: 'B', product: 'A', ie: 'A' };
-const KIND = { skill: 'Skill', strength: 'Strength', project: 'Project', experience: 'Experience' };
+const KIND = { skill: 'Skill', strength: 'Strength', project: 'Project', experience: 'Experience', education: 'Education', language: 'Language' };
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -28,7 +28,7 @@ async function api(path, opts = {}) {
 const st = {
   screen: 'jobs', track: 'all', sort: 'fit', q: '', sel: null, minScore: 40, scanTime: '08:00',
   jobs: [], counts: { scanned: 0, unscored: 0 }, settings: null, keywords: {}, reasons: [], cvs: {}, scan: null,
-  profile: { facts: { experience: [], skill: [], strength: [], project: [] }, pending: [] },
+  profile: { facts: { experience: [], education: [], skill: [], language: [], strength: [], project: [] }, pending: [] },
 };
 
 /* ===================== Toast ===================== */
@@ -260,10 +260,16 @@ function renderProfile(flashId) {
   const none = '<div class="review-empty" style="padding:6px 0">Nothing yet</div>';
   $('#f-experience').innerHTML = facts.experience.map(fact).join('') || none;
   $('#f-strengths').innerHTML = facts.strength.map(fact).join('') || none;
+  $('#f-education').innerHTML = facts.education.map(fact).join('') || none;
+  $('#f-languages').innerHTML = facts.language.map(fact).join('') || none;
   $('#f-projects').innerHTML = facts.project.map(fact).join('') || none;
   $('#f-skills').innerHTML = facts.skill.map(f => `<span class="chip ${flashId === f.id ? 'flash' : ''}" title="${esc(f.sources.join(', '))}">${esc(f.text)}<b>${f.sources.length}</b></span>`).join('') || none;
   const total = Object.values(facts).reduce((n, l) => n + l.length, 0);
-  $('#import-card').hidden = total > 0;
+  // Empty profile: start here. Otherwise: re-read the CVs to fill gaps (only new items are added)
+  $('#import-t').textContent = total ? 'Missing something from your CVs?' : 'Your profile is empty';
+  $('#import-d').textContent = total ? 'Re-read all three versions: anything not yet in your profile is added, nothing is removed.'
+    : 'Start from your CVs: the agent reads all three versions and adds what they show. You can edit or remove anything later.';
+  $('#import-cvs').textContent = total ? 'Re-read my CVs' : 'Import from my CVs';
 
   const n = pending.length;
   $('#review-title').classList.toggle('clear', !n);
@@ -297,7 +303,7 @@ $('#review-list').addEventListener('click', async e => {
     if (b.dataset.act === 'ok') {
       const d = await api(`/api/profile/facts/${id}/approve`, { body: { text: what.textContent.trim() } });
       st.profile = d; renderProfile(d.merged_into || d.id);
-      toast(d.merged_into ? 'Merged with an existing item' : `Added to ${{ skill: 'Skills', strength: 'Strengths', project: 'Projects', experience: 'Experience' }[d.kind]}`);
+      toast(d.merged_into ? 'Merged with an existing item' : `Added to ${{ skill: 'Skills', strength: 'Strengths', project: 'Projects', experience: 'Experience', education: 'Education', language: 'Languages' }[d.kind]}`);
     } else {
       const d = await api(`/api/profile/facts/${id}`, { method: 'DELETE' });
       st.profile = d; renderProfile();
@@ -321,7 +327,7 @@ $('#analyze').addEventListener('click', () => {
 });
 $('#import-cvs').addEventListener('click', () => busy($('#import-cvs'), 'Reading your CVs…', async () => {
   const d = await api('/api/profile/import-cvs', { method: 'POST' });
-  st.profile = d; renderProfile(); toast(`${d.added} facts imported from your CVs`);
+  st.profile = d; renderProfile(); toast(d.added ? `${d.added} new item${d.added > 1 ? "s" : ""} added from your CVs` : "Your profile already has everything your CVs show");
 }));
 const drop = $('#drop'), fileIn = $('#file');
 drop.addEventListener('click', () => fileIn.click());
@@ -351,6 +357,7 @@ async function loadSettings() {
   $('#min-score').value = st.minScore; $('#min-val').textContent = st.minScore; $('#time-val').textContent = st.scanTime;
   $('#t-student').classList.toggle('on', !!d.settings.student_only);
   $('#t-scan').classList.toggle('on', !!d.settings.scan_enabled);
+  for (const [id, k] of [['s-home', 'home'], ['s-campus', 'campus'], ['s-field', 'field'], ['s-far', 'far_places']]) $('#' + id).value = d.settings[k] || '';
   renderSettings();
 }
 function renderSettings() {
@@ -398,11 +405,13 @@ $('#kw-refresh').addEventListener('click', () => busy($('#kw-refresh'), 'Reading
   renderSettings();
   toast(d.added.length ? `${d.added.length} new keyword${d.added.length > 1 ? 's' : ''} suggested from your profile` : 'Keywords are already up to date');
 }));
+document.querySelectorAll('.about input, .about textarea').forEach(t => t.addEventListener('input', markDirty));
 document.querySelectorAll('[data-dirty]').forEach(t => t.addEventListener('click', () => { t.classList.toggle('on'); markDirty(); }));
 async function saveSettings() {
   await api('/api/settings', { method: 'PUT', body: {
     student_only: $('#t-student').classList.contains('on'), scan_enabled: $('#t-scan').classList.contains('on'),
     scan_time: st.scanTime, min_score: st.minScore, sources: st.settings.sources,
+    home: $('#s-home').value.trim(), campus: $('#s-campus').value.trim(), field: $('#s-field').value.trim(), far_places: $('#s-far').value.trim(),
   } });
   dirty = false; $('#save').disabled = true; toast('Settings saved');
   await loadJobs();      // "student positions only" changes which jobs the API returns
@@ -490,7 +499,7 @@ function renderTailor(flashId) {
     return;
   }
   $('#t-job-btn').innerHTML = `<span class="mini ${band(j.score)}">${j.score}</span><span class="t" dir="auto">${esc(j.title)} · <span style="color:var(--mute)">${esc(j.company || '')}</span></span><svg viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg>`;
-  $('#t-cv').innerHTML = ['A', 'B', 'C'].map(v => `<button class="click ${v === T.cv ? 'on' : ''}" data-cv="${v}" title="Version ${v} – ${esc(st.cvs[v]?.name || '')}">CV ${v}${v === j.cv_version ? '<span class="rec"></span>' : ''}</button>`).join('');
+  $('#t-cv').innerHTML = Object.keys(st.cvs).map(v => `<button class="click ${v === T.cv ? 'on' : ''}" data-cv="${v}" title="Version ${v} – ${esc(st.cvs[v]?.name || '')}">CV ${v}${v === j.cv_version ? '<span class="rec"></span>' : ''}</button>`).join('');
   const p = pct(T.keywords);
   $('#t-pct').textContent = T.keywords.length ? p + '%' : '–';
   $('#t-from').innerHTML = T.basePct !== null && p > T.basePct ? `<span class="up">▲ ${p - T.basePct}</span> <span>from ${T.basePct}% in the original</span>` : T.keywords.length ? `of the posting’s ${T.keywords.length} keywords` : '';

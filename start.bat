@@ -4,6 +4,10 @@ rem the daily scan runs only while it is open. Close the window to stop the app.
 title Career Fit
 cd /d "%~dp0"
 
+rem First time on this computer: set up first
+if not exist ".venv\Scripts\python.exe" call setup.bat
+if not exist ".env" call setup.bat
+
 rem Already running? Just open it.
 curl -s -o nul http://127.0.0.1:8000/api/cvs && (
     start "" http://127.0.0.1:8000
