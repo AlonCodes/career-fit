@@ -23,7 +23,8 @@ MAX_SOURCE_CHARS = 30_000
 class Fact(BaseModel):
     kind: Literal["experience", "education", "skill", "language", "strength", "project"]
     text: str = Field(description="For a skill: its usual name (e.g. 'Power BI'). Otherwise a short claim, max 12 words")
-    detail: str = Field(description="Optional context: where, when, numbers. Empty string if none")
+    detail: str = Field(description="Context: where, when, numbers. For a project: what it does, the main tools and methods, "
+                                    "and results with numbers, in up to 40 words. Empty string if none")
     evidence: str = Field(description="Exact short quote from the source that proves it, max 25 words")
 
 
