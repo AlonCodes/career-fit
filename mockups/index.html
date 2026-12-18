@@ -236,6 +236,14 @@
   .time-list button.sel::after { content: "✓"; color: var(--green); }
   .time-list .period { font-size: 11px; color: var(--ash); padding: 8px 10px 2px; }
 
+  /* "Not relevant" reason menu */
+  .hidepick { position: relative; }
+  .reason-pop { position: absolute; left: 0; top: 40px; width: 260px; background: var(--surface); border: 1px solid var(--hairline-strong); border-radius: var(--r-lg); padding: 6px; z-index: 20; display: none; box-shadow: 0 12px 32px rgba(0,0,0,.5); }
+  .reason-pop.open { display: block; }
+  .reason-pop .pop-head { font-size: 11px; color: var(--ash); padding: 4px 8px 6px; letter-spacing: .4px; text-transform: uppercase; }
+  .reason-pop button { display: block; width: 100%; text-align: left; border: 1px solid transparent; background: none; color: var(--body); padding: 6px 10px; border-radius: var(--r-sm); font-size: 13px; }
+  .reason-pop .pop-foot { font-size: 11px; color: var(--ash); padding: 6px 8px 2px; border-top: 1px solid var(--hairline); margin-top: 4px; }
+
   /* Slider */
   .slider { display: flex; align-items: center; gap: 12px; }
   .slider input[type=range] { -webkit-appearance: none; appearance: none; width: 180px; height: 4px; border-radius: 2px; background: var(--surface-card); outline: none; }
@@ -543,7 +551,10 @@ let jobs = [
 const SCANNED = 214;
 
 /* ===================== State ===================== */
-const st = { screen: 'jobs', track: 'all', sort: 'fit', q: '', sel: 1, hidden: new Set(), applied: new Set(), minScore: 40, scanTime: '08:00' };
+const REASONS = [['distance', 'Too far to commute'], ['schedule', "Hours don't fit my studies"], ['experience', "Needs experience I don't have"],
+  ['degree', 'Needs a finished degree or more time left'], ['field', 'Not my field of study'], ['language', "Needs a language I don't have"],
+  ['work', 'Not the kind of work I want'], ['other', 'Other']];
+const st = { screen: 'jobs', track: 'all', sort: 'fit', q: '', sel: 1, hidden: new Set(), reasons: {}, applied: new Set(), minScore: 40, scanTime: '08:00' };
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const band = s => s >= 80 ? 'green' : s >= 60 ? 'yellow' : 'red';
@@ -617,7 +628,10 @@ function renderDetail() {
     <div class="detail-actions">
       <button class="btn btn-primary click" data-act="open">Open posting ↗</button>
       <button class="btn btn-tertiary click ${applied ? 'done' : ''}" data-act="apply">${applied ? '✓ Applied' : 'Mark as applied'}</button>
-      <button class="btn btn-ghost click" data-act="hide">Not relevant</button>
+      <div class="hidepick"><button class="btn btn-ghost click" data-act="hide">Not relevant ▾</button>
+        <div class="reason-pop" id="reason-pop"><div class="pop-head">Why not relevant?</div>
+          ${REASONS.map(([k, t]) => `<button class="click" data-act="reason" data-reason="${k}">${t}</button>`).join('')}
+          <div class="pop-foot">Your reasons tune the ranking</div></div></div>
     </div>
     <div class="card"><h3>Send this CV</h3><div class="cv-pick"><div class="cv-file">${letter}</div>
       <div><div class="name">${cvName}</div><div class="why">${cvWhy}</div></div>
@@ -646,11 +660,18 @@ $('#detail').addEventListener('click', e => {
     st.applied.has(j.id) ? st.applied.delete(j.id) : st.applied.add(j.id);
     renderJobs(); if (st.applied.has(j.id)) toast('Marked as applied');
   }
-  if (b.dataset.act === 'hide') {
-    st.hidden.add(j.id); renderJobs();
-    toast(`Hidden “${j.title}”`, () => { st.hidden.delete(j.id); st.sel = j.id; renderJobs(); });
+  if (b.dataset.act === 'hide') { $('#reason-pop').classList.toggle('open'); e.stopPropagation(); }
+  if (b.dataset.act === 'reason') {
+    const r = b.dataset.reason, label = REASONS.find(x => x[0] === r)[1];
+    st.hidden.add(j.id); st.reasons[r] = (st.reasons[r] || 0) + 1; renderJobs();
+    // Mirrors app/preferences.py: learning starts after 5 dismissals, a reason counts from its 3rd use
+    const total = Object.values(st.reasons).reduce((a, n) => a + n, 0);
+    const learned = total >= 5 && st.reasons[r] >= 3 && r !== 'other';
+    toast(learned ? `Hidden · “${label.toLowerCase()}” now weighs more in your ranking` : `Hidden “${j.title}”`,
+      () => { st.hidden.delete(j.id); st.reasons[r]--; st.sel = j.id; renderJobs(); });
   }
 });
+document.addEventListener('click', e => { if (!e.target.closest('.hidepick')) $('#reason-pop')?.classList.remove('open'); });
 document.addEventListener('keydown', e => {
   if (e.target.matches('input, textarea, [contenteditable="true"]')) return;
   if (e.key === '/' && st.screen === 'jobs') { e.preventDefault(); $('#q').focus(); }

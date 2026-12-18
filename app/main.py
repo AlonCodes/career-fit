@@ -6,7 +6,7 @@ from typing import Literal
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
-from . import cvs, db, scan
+from . import cvs, db, preferences, scan
 
 
 @asynccontextmanager
@@ -62,6 +62,53 @@ def set_job_status(job_id: int, body: StatusIn):
         if not c.execute("UPDATE jobs SET status = ? WHERE id = ?", (body.status, job_id)).rowcount:
             raise HTTPException(404, "No such job")
     return {"ok": True}
+
+
+class DismissIn(BaseModel):
+    reason: str
+    note: str | None = None
+
+
+@app.get("/api/dismiss-reasons")
+def dismiss_reasons():
+    return [{"key": k, "label": v[0]} for k, v in preferences.REASONS.items()]
+
+
+@app.post("/api/jobs/{job_id}/dismiss")
+def dismiss_job(job_id: int, body: DismissIn):
+    """"Not relevant" with a reason: hides the job and teaches the ranking."""
+    if body.reason not in preferences.REASONS:
+        raise HTTPException(422, f"Unknown reason. Use one of: {', '.join(preferences.REASONS)}")
+    with db.connect() as c:
+        if not c.execute("UPDATE jobs SET status = 'hidden' WHERE id = ?", (job_id,)).rowcount:
+            raise HTTPException(404, "No such job")
+        c.execute("DELETE FROM dismissals WHERE job_id = ?", (job_id,))
+        c.execute("INSERT INTO dismissals (job_id, reason, note) VALUES (?, ?, ?)", (job_id, body.reason, body.note))
+    preferences.rescore_all()
+    return {"ok": True, "preferences": preferences.learned()}
+
+
+@app.delete("/api/jobs/{job_id}/dismiss")
+def undo_dismiss(job_id: int):
+    with db.connect() as c:
+        c.execute("DELETE FROM dismissals WHERE job_id = ?", (job_id,))
+        c.execute("UPDATE jobs SET status = 'new' WHERE id = ? AND status = 'hidden'", (job_id,))
+    preferences.rescore_all()
+    return {"ok": True, "preferences": preferences.learned()}
+
+
+@app.get("/api/preferences")
+def get_preferences():
+    return preferences.learned()
+
+
+@app.post("/api/preferences/reset")
+def reset_preferences():
+    """Forget the learned weights. Dismissed jobs stay hidden."""
+    with db.connect() as c:
+        c.execute("DELETE FROM dismissals")
+    preferences.rescore_all()
+    return preferences.learned()
 
 
 # ---------- Scanning ----------

@@ -8,3 +8,9 @@ __pycache__/
 
 # Local data (your profile and scraped jobs stay on your machine)
 data/
+
+# Eval packets and results contain CV text
+eval/*.md
+eval/*.json
+eval/results/
+eval/my_labels.csv

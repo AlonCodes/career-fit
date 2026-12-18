@@ -59,6 +59,14 @@ CREATE TABLE IF NOT EXISTS settings (
     value TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS dismissals (       -- why the user marked a job "Not relevant"; drives preferences.py
+    id         INTEGER PRIMARY KEY,
+    job_id     INTEGER NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+    reason     TEXT NOT NULL,                 -- a key of preferences.REASONS
+    note       TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE TABLE IF NOT EXISTS scan_log (
     id        INTEGER PRIMARY KEY,
     started   TEXT NOT NULL DEFAULT (datetime('now')),

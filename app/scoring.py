@@ -1,15 +1,35 @@
-"""Decides whether a job is a student role and how well it fits, using the CVs as the profile."""
+"""Decides whether a job is a student role and how well it fits, using the CVs as the profile.
+
+Scoring has two stages:
+1. The model lists every hard requirement in the posting (experience, degree completed, schedule,
+   field of study, language, location) and whether the candidate meets it, with a quote.
+2. The code applies caps: one unmet hard requirement keeps the job out of the "worth a look" range,
+   however good the skill overlap is. (Calibrated against a 4-judge review of 30 real jobs, eval/.)
+"""
 import json
 import re
+from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from . import cvs, db, llm
+from . import cvs, db, llm, preferences
 
 # Titles that are clearly not student jobs. Skipping them saves LLM calls.
 SENIOR = re.compile(r"\b(senior|sr\.?|lead|head|principal|director|manager|vp|architect|staff)\b|בכיר|ראש צוות|מנהל|מנוסה", re.I)
-STUDENT = re.compile(r"student|intern|junior|סטודנט|מתמח|ג'וניור|ג׳וניור", re.I)
+STUDENT = re.compile(r"student|intern|junior|entry[- ]level|סטודנט|מתמח|ג'וניור|ג׳וניור", re.I)
+# Part-time scope, Hebrew or English: "part-time", "משרה חלקית", "50%-60%", "משרה 60%", "60% position".
+# A bare percentage ("cut costs by 60%") does not count: it needs a range or a job word next to it.
+PART_TIME = re.compile(
+    r"part[- ]time|משרה חלקית|היקף משרה חלקי"
+    r"|\b[1-8]\d\s*%?\s*[-–]\s*[1-9]\d\s*%"
+    r"|(?:משרה|היקף|position|scope|FTE)\D{0,12}\b[1-8]\d\s*%"
+    r"|\b[1-8]\d\s*%\s*(?:משרה|position|job|FTE|scope)", re.I)
+
+BATCH_SIZE = 8          # jobs per model call: keeps a daily scan inside the free-tier request limit
+CAP_ONE_GATE = 30       # one unmet hard requirement
+CAP_TWO_GATES = 25      # two or more
+CAP_NOT_STUDENT = 35    # not a student role at all
 
 
 class Breakdown(BaseModel):
@@ -24,11 +44,21 @@ class Point(BaseModel):
     detail: str = Field(description="One sentence: evidence from the CV for a fit, or practical advice for a gap")
 
 
+class Gate(BaseModel):
+    kind: Literal["experience_years", "degree_completed", "schedule", "field_of_study", "language", "location", "domain_experience", "other"]
+    requirement: str = Field(description="The requirement in English, max 12 words")
+    mandatory: bool = Field(description="False if the posting marks it as an advantage (יתרון) or nice-to-have")
+    candidate_meets: bool
+    quote: str = Field(description="Short quote from the posting, original language")
+
+
 class JobAnalysis(BaseModel):
-    is_student_role: bool = Field(description="True if a 3rd-year B.Sc. student working part-time could realistically hold this job")
+    key: str = Field(description="The job key given in the input, e.g. J3")
+    gates: list[Gate] = Field(description="Every hard requirement in the posting. Empty list if none.")
+    is_student_role: bool = Field(description="True only if a 3rd-year student studying full-time could hold it part-time (roughly 2-3 days or up to ~120 hours a month)")
     student_reason: str
     track: Literal["data", "product", "ai", "ie", "other"]
-    score: int = Field(ge=0, le=100, description="Overall fit of this candidate for this job")
+    score: int = Field(ge=0, le=100, description="Honest overall fit INCLUDING the gates: a job the candidate cannot realistically get or hold scores low (below 20 if clearly irrelevant)")
     breakdown: Breakdown
     cv_version: Literal["A", "B", "C"]
     cv_reason: str = Field(description="One sentence")
@@ -38,13 +68,39 @@ class JobAnalysis(BaseModel):
     summary: str = Field(description="One-sentence English summary of the role")
 
 
-SYSTEM = """You assess job postings for one specific candidate, an Israeli university student.
+class BatchAnalysis(BaseModel):
+    jobs: list[JobAnalysis]
+
+
+SYSTEM = """You screen job postings for one specific candidate, an Israeli university student, the way an experienced recruiter would.
 Postings may be in Hebrew or English; always answer in English.
-Base every fit only on facts in the candidate's CVs. Never invent experience.
-Scoring guide: 80-100 strong fit and realistic to get; 60-79 partial fit; below 60 weak.
-A role needing 2+ years of experience or a finished degree is not a student role, and its score must stay below 50.
-Tracks: data = data/BI/analytics; product = product, project, operations coordination; ai = AI solutions, implementation, technical customer roles; ie = industrial engineering, planning, supply chain; other = anything else.
-CV versions: A = operations & projects, B = technical AI, C = data analyst. Pick the one whose emphasis best matches the posting."""
+
+Read the requirements block, not just the title. Titles mislead in both directions: "student" or "junior" in a title can still
+require years of experience or a finished degree, and the body text always wins.
+
+Step 1, gates. List every hard requirement and whether the candidate meets it, based ONLY on the CVs:
+- experience_years: a required number of years of work experience (students usually have none in the field).
+- degree_completed: a finished degree, "graduates", or limits like "no more than one semester left".
+- schedule: full-time (משרה מלאה), fixed 5-day or 08:00-16:00 hours, or shifts that clash with full-time studies.
+  Fixed hours every weekday (even part-time mornings, e.g. 08:00-14:00 Sunday-Thursday) also clash with a full course load.
+- field_of_study: a required major other than Industrial Engineering & Management (e.g. electrical, chemistry, civil, geography).
+  If a student role is aimed at students of another major ("for geography / architecture students"), that counts too, even if not called mandatory.
+  Urban or statutory planning (תכנון עירוני / סטטוטורי) is a different field from operations or production planning.
+- language: a required language the CVs do not show (e.g. Arabic).
+- location: a workplace far from both Tel Aviv (home) and Be'er Sheva (university), e.g. the north or Jerusalem for an on-site role.
+- domain_experience: mandatory experience in a specific industry or tool the CVs do not show (e.g. "ניסיון בשילוח - חובה").
+  Words like חובה / must / required make it mandatory even in an otherwise student-friendly posting.
+Mark requirements written as an advantage (יתרון) as mandatory=false.
+
+Step 2, score the fit as if you were deciding whether this candidate should apply:
+80-100 strong fit and realistic; 60-79 partial, worth a look; 40-59 weak; below 40 not relevant.
+Strong positives: explicitly a student position, Industrial Engineering & Management named as a target major, 2-3 days a week or
+flexible hours, no experience required, and work that builds toward data, AI, product, project or operations careers.
+Never invent experience: base every fit only on facts in the CVs.
+
+Tracks: data = data/BI/analytics; product = product, project, operations coordination; ai = AI solutions, implementation, technical
+customer roles; ie = industrial engineering, planning, quality, supply chain; other = anything else.
+CV versions: A = operations & projects, B = technical AI, C = data analyst. Pick the one whose emphasis best matches the work."""
 
 
 def _profile_text() -> str:
@@ -56,17 +112,46 @@ def _profile_text() -> str:
     return "\n\n".join(parts)
 
 
+GRADUATION = re.compile(r"expected\s*(?:graduation\s*)?(?:[A-Za-z]+\s+)?(20\d\d)", re.I)
+
+
+def study_time_left(profile: str, today: date | None = None) -> str:
+    """Turn the CV's "Expected 2028" into how much of the degree is left, so the model can judge
+    requirements like "at least two years of studies left" instead of guessing."""
+    m = GRADUATION.search(profile)
+    if not m:
+        return ""
+    today = today or date.today()
+    grad = date(int(m.group(1)), 7, 31)           # Israeli academic years end in June-July
+    months = (grad.year - today.year) * 12 + grad.month - today.month
+    if months <= 0:
+        return f"Today is {today.isoformat()}. The CV says the degree should already be finished ({m.group(1)})."
+    # Semesters still to start: fall starts in October, spring in March
+    starts = [date(y, mo, 1) for y in range(today.year, grad.year + 1) for mo in (3, 10)]
+    later = sum(1 for s in starts if today < s < grad)
+    years = months / 12
+    # Spell out the verdicts: small models get "1.6 >= 2" wrong when left to compare themselves
+    verdict = lambda ok: "MET" if ok else "NOT met"
+    return (f"Today is {today.isoformat()}. Expected graduation is {m.group(1)} (assume July), so about {years:.1f} years "
+            f"of studies are left: the rest of the current semester plus {later} more.\n"
+            f"Time-left requirements (יתרת לימודים), as degree_completed gates: "
+            f"\"at least 2 years / 4 semesters left\" is {verdict(years >= 2)}; "
+            f"\"at least 1.5 years / 3 semesters left\" is {verdict(later >= 3)}; "
+            f"\"at least 1 year / 2 semesters left\" is {verdict(years >= 1)}; "
+            f"\"graduates or at most one semester left\" is {verdict(later <= 1)}.")
+
+
 FULL_TIME = re.compile(r"משרה מלאה|full[- ]time", re.I)
 EXPERIENCE = re.compile(r"(\d+)\+?\s*(?:years|שנות|שנים)|ניסיון של\s*(\d+)", re.I)
 
 
 def prefilter(title: str, description: str = "") -> bool | None:
     """False = clearly not a student job, skip the LLM. None = let the model decide."""
-    if STUDENT.search(title):
+    if STUDENT.search(title) or PART_TIME.search(title):
         return None
     if SENIOR.search(title):
         return False
-    if STUDENT.search(description or ""):
+    if STUDENT.search(description or "") or PART_TIME.search(description or ""):
         return None
     if FULL_TIME.search(description or ""):
         return False
@@ -76,19 +161,44 @@ def prefilter(title: str, description: str = "") -> bool | None:
     return None
 
 
-def analyze(job: dict, profile: str) -> JobAnalysis:
+def final_score(a: JobAnalysis) -> int:
+    """Apply the hard caps the model's raw score has to respect."""
+    unmet = sum(1 for g in a.gates if g.mandatory and not g.candidate_meets)
+    score = a.score
+    if unmet >= 2:
+        score = min(score, CAP_TWO_GATES)
+    elif unmet == 1:
+        score = min(score, CAP_ONE_GATE)
+    if not a.is_student_role:
+        score = min(score, CAP_NOT_STUDENT)
+    return score
+
+
+def analyze_batch(jobs: list[dict], profile: str) -> dict[str, JobAnalysis]:
+    """Score several jobs in one model call. Returns {key: analysis}; keys are J1..Jn in input order."""
+    blocks = []
+    for i, job in enumerate(jobs, 1):
+        blocks.append(f"""=== JOB J{i} ===
+Title: {job['title']}
+Company: {job['company'] or '?'}
+Location: {job['location'] or '?'}
+Text: {(job['description'] or '(only the title is available)')[:3000]}""")
     prompt = f"""CANDIDATE PROFILE
 {profile}
 
-JOB POSTING
-Title: {job['title']}
-Company: {job['company']}
-Location: {job['location']}
-Source: {job['source']}
-Text: {job['description'] or '(only the title is available)'}
+The candidate studies at Ben-Gurion University (Be'er Sheva) full-time and lives in Tel Aviv.
+{study_time_left(profile)}
+{preferences.prompt_note()}
 
-The candidate studies at Ben-Gurion University (Be'er Sheva) and lives in Tel Aviv."""
-    return llm.generate(prompt, JobAnalysis, system=SYSTEM)
+Assess each of the {len(jobs)} jobs below independently. Return one entry per job, using its key (J1..J{len(jobs)}).
+
+{chr(10).join(blocks)}"""
+    result = llm.generate(prompt, BatchAnalysis, system=SYSTEM)
+    out = {}
+    for a in result.jobs:
+        a.score = final_score(a)
+        out[a.key.strip().upper()] = a
+    return out
 
 
 def score_pending(limit: int = 40, on_progress=None) -> dict:
@@ -97,26 +207,38 @@ def score_pending(limit: int = 40, on_progress=None) -> dict:
         rows = [dict(r) for r in c.execute(
             "SELECT * FROM jobs WHERE scored_at IS NULL ORDER BY first_seen DESC LIMIT ?", (limit,))]
     profile = _profile_text()
+    prefs = preferences.learned()
     done = skipped = failed = 0
-    for i, job in enumerate(rows):
-        if on_progress:
-            on_progress(f"Scoring {i + 1} of {len(rows)}: {job['title'][:60]}")
+    todo = []
+    for job in rows:
         if prefilter(job["title"], job["description"]) is False:
             with db.connect() as c:
                 c.execute("UPDATE jobs SET is_student = 0, scored_at = datetime('now') WHERE id = ?", (job["id"],))
             skipped += 1
-            continue
+        else:
+            todo.append(job)
+    for start in range(0, len(todo), BATCH_SIZE):
+        batch = todo[start:start + BATCH_SIZE]
+        if on_progress:
+            on_progress(f"Scoring jobs {start + 1}-{start + len(batch)} of {len(todo)}")
         try:
-            a = analyze(job, profile)
+            results = analyze_batch(batch, profile)
         except llm.LLMError as e:
-            failed += 1
-            if "GEMINI_API_KEY" in str(e):
+            failed += len(batch)
+            if "GEMINI_API_KEY" in str(e) or "RESOURCE_EXHAUSTED" in str(e):
                 break
             continue
-        analysis = a.model_dump(include={"breakdown", "fits", "gaps", "keywords", "summary", "cv_reason", "student_reason"})
-        with db.connect() as c:
-            c.execute("""UPDATE jobs SET is_student = ?, score = ?, cv_version = ?, track = ?, analysis = ?,
-                         scored_at = datetime('now') WHERE id = ?""",
-                      (int(a.is_student_role), a.score, a.cv_version, a.track, json.dumps(analysis, ensure_ascii=False), job["id"]))
-        done += 1
-    return {"scored": done, "skipped_senior": skipped, "failed": failed, "remaining": max(0, len(rows) - done - skipped - failed)}
+        for i, job in enumerate(batch, 1):
+            a = results.get(f"J{i}")
+            if not a:
+                failed += 1
+                continue
+            analysis = a.model_dump(include={"breakdown", "fits", "gaps", "gates", "keywords", "summary", "cv_reason", "student_reason"})
+            analysis["base_score"] = a.score     # after the hard caps, before the user's learned penalties
+            score, analysis["adjustments"] = preferences.adjust(a.score, analysis["gates"], a.track, prefs)
+            with db.connect() as c:
+                c.execute("""UPDATE jobs SET is_student = ?, score = ?, cv_version = ?, track = ?, analysis = ?,
+                             scored_at = datetime('now') WHERE id = ?""",
+                          (int(a.is_student_role), score, a.cv_version, a.track, json.dumps(analysis, ensure_ascii=False), job["id"]))
+            done += 1
+    return {"scored": done, "skipped_prefilter": skipped, "failed": failed}

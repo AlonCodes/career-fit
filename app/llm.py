@@ -48,7 +48,8 @@ def generate(prompt: str, schema: type[BaseModel], system: str = "") -> BaseMode
             resp = client.models.generate_content(model=GEMINI_MODEL, contents=prompt, config=config)
         except errors.APIError as e:
             # 429 = rate limit, 5xx = busy: wait and try again
-            if getattr(e, "code", None) in (429, 500, 503) and attempt < 3:
+            daily_quota_gone = "PerDay" in str(e) or "per day" in str(e).lower()
+            if getattr(e, "code", None) in (429, 500, 503) and attempt < 3 and not daily_quota_gone:
                 time.sleep(15 * (attempt + 1))
                 continue
             raise LLMError(f"Gemini error: {e}") from e
