@@ -4,6 +4,19 @@ A personal job-matching agent. Every day it searches Israeli job boards for stud
 
 It never applies to anything. The point is to find the few roles that actually fit.
 
+## Screenshots
+
+*Shown with placeholder contact details.*
+
+**Ranked job list:** every scanned job scored and grouped into strong, partial and weak fit, with the selected job beside it.
+
+![Ranked job list](docs/screenshots/jobs.png)
+
+<table><tr>
+<td width="38%" valign="top"><b>Job detail:</b> the fit score, the recommended CV version, a breakdown by skills, experience, degree and logistics, and why it fits plus the gaps to address.<br><br><img src="docs/screenshots/job-detail.png" alt="Job detail with fit score, fits and gaps"></td>
+<td width="62%" valign="top"><b>CV tailor chat:</b> keyword coverage for the chosen posting, a live preview of the CV, and an assistant that only uses facts from the profile.<br><br><img src="docs/screenshots/tailor.png" alt="CV tailor chat"></td>
+</tr></table>
+
 ## How it works
 
 ```
